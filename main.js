@@ -30,20 +30,29 @@ let mainWindow
 let tray
 // Something the user should be told once the window is up (e.g. the board was restored)
 let startupNotice = null
-// closeToTray: the close button hides the window to the tray instead of quitting.
+// closeAction: what closing the window does. 'ask' (the default) asks each time until "Don't
+// ask again" is ticked; 'tray' hides the window to the tray; 'quit' quits.
 // trayHintShown: the "still running" notification has been shown once.
-let appSettings = { closeToTray: true, trayHintShown: false }
+const CLOSE_ACTIONS = ['ask', 'tray', 'quit']
+let appSettings = { closeAction: 'ask', trayHintShown: false }
 
 function ensureDirectories() {
   fs.mkdirSync(DATA_DIR, { recursive: true })
 }
 
 function readAppSettings() {
+  let saved
   try {
-    appSettings = { ...appSettings, ...JSON.parse(fs.readFileSync(APP_SETTINGS_PATH, 'utf-8')) }
+    saved = JSON.parse(fs.readFileSync(APP_SETTINGS_PATH, 'utf-8'))
   } catch {
-    // first run, or unreadable: keep the defaults
+    return // first run, or unreadable: keep the defaults
   }
+  if (!saved || typeof saved !== 'object') return
+  const { closeToTray, ...rest } = saved
+  // 1.3.2 and 1.3.3 had a Close to Tray tick box, on by default. Unticking it made the close
+  // button quit, and it still does; left ticked, closing now asks.
+  if (!CLOSE_ACTIONS.includes(rest.closeAction)) rest.closeAction = closeToTray === false ? 'quit' : 'ask'
+  appSettings = { ...appSettings, ...rest }
 }
 
 function saveAppSettings() {
@@ -143,14 +152,18 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'))
 
-  // The close button leaves the app running in the tray, so hotkeys and the mic going to
-  // Discord carry on. Anything that really quits (Quit, an update installing, Windows shutting
-  // down) sets app.isQuitting first. Without a tray icon there'd be no way back, so it quits.
+  // Closing the window asks whether to keep the app running in the tray (hotkeys and the mic
+  // going to Discord carry on) or to quit, unless the user picked one for good
+  // (appSettings.closeAction). Anything that really quits (Quit, an update installing, Windows
+  // shutting down) sets app.isQuitting first. Without a tray icon there'd be no way back, so
+  // it quits.
   mainWindow.on('close', (event) => {
-    if (!app.isQuitting && appSettings.closeToTray && tray) {
+    if (!app.isQuitting && tray && appSettings.closeAction !== 'quit') {
       event.preventDefault()
-      mainWindow.hide()
-      showTrayHint()
+      // A window already hidden in the tray wasn't closed by the user (another program closing
+      // the app, an installer say), so there's no one to ask: it stays in the tray
+      if (appSettings.closeAction === 'ask' && mainWindow.isVisible()) askOnClose()
+      else hideToTray()
       return
     }
     app.isQuitting = true
@@ -171,6 +184,48 @@ function showWindow() {
 function quitApp() {
   app.isQuitting = true
   app.quit()
+}
+
+function hideToTray() {
+  mainWindow.hide()
+  showTrayHint()
+}
+
+let closePromptOpen = false
+
+// Asks whether closing should hide the window to the tray or quit, then does it. With "Don't
+// ask again" ticked, the answer becomes the setting (changeable in the Window and tray menus).
+async function askOnClose() {
+  if (closePromptOpen) return
+  closePromptOpen = true
+  // Closed from its taskbar button while minimized: the question would stay hidden with it
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  let answer
+  try {
+    answer = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      icon: appIcon(32),
+      title: 'EZ Soundboard',
+      message: 'Minimize to the tray, or quit EZ Soundboard?',
+      detail: 'In the tray, global hotkeys and your mic keep working, so Discord still hears you. Open it again from its icon by the clock.',
+      buttons: ['&Minimize to Tray', '&Quit', 'Cancel'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+      checkboxLabel: "Don't ask again (you can change this in the Window menu)"
+    })
+  } catch (e) {
+    console.error('Failed to ask what closing should do:', e)
+    answer = { response: 0, checkboxChecked: false } // the tray, what closing did before it asked
+  } finally {
+    closePromptOpen = false
+  }
+  if (app.isQuitting || mainWindow.isDestroyed()) return // quit from the tray menu meanwhile
+  const action = ['tray', 'quit'][answer.response] // Cancel (or Esc) leaves the window open
+  if (!action) return
+  if (answer.checkboxChecked) setCloseAction(action)
+  if (action === 'tray') hideToTray()
+  else quitApp()
 }
 
 function sendToWindow(channel, ...args) {
@@ -206,24 +261,32 @@ function buildTrayMenu() {
     { label: 'Open EZ Soundboard', click: showWindow },
     { label: 'Stop All Sounds', click: () => sendToWindow('stop-all') },
     { type: 'separator' },
-    closeToTrayMenuItem(),
+    closeActionMenuItem(),
     { type: 'separator' },
     { label: 'Quit EZ Soundboard', click: quitApp }
   ])
 }
 
 // In both the tray menu and the Window menu
-function closeToTrayMenuItem() {
+function closeActionMenuItem() {
+  const choice = (label, action) => ({
+    label,
+    type: 'radio',
+    checked: appSettings.closeAction === action,
+    click: () => setCloseAction(action)
+  })
   return {
-    label: 'Close to Tray',
-    type: 'checkbox',
-    checked: appSettings.closeToTray,
-    click: (item) => setCloseToTray(item.checked)
+    label: 'When Closing the Window',
+    submenu: [
+      choice('Ask Every Time', 'ask'),
+      choice('Minimize to Tray', 'tray'),
+      choice('Quit', 'quit')
+    ]
   }
 }
 
-function setCloseToTray(on) {
-  appSettings.closeToTray = on
+function setCloseAction(action) {
+  appSettings.closeAction = action
   saveAppSettings()
   // Rebuilt so both menus show the new setting
   tray?.setContextMenu(buildTrayMenu())
@@ -454,7 +517,7 @@ function createAppMenu() {
         { role: 'minimize' },
         { role: 'close' },
         { type: 'separator' },
-        closeToTrayMenuItem(),
+        closeActionMenuItem(),
         { label: 'Quit EZ Soundboard', click: quitApp }
       ]
     },
