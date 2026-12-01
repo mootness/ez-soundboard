@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   readMedia: (filePath) => ipcRenderer.invoke('media:read', filePath),
   getCallDucking: () => ipcRenderer.invoke('system:callDucking'),
   openSoundSettings: () => ipcRenderer.invoke('system:openSoundSettings'),
-  setGlobalHotkeys: (hotkeys) => ipcRenderer.invoke('hotkeys:set', hotkeys),
+  setGlobalHotkeys: (hotkeys, enabled) => ipcRenderer.invoke('hotkeys:set', hotkeys, enabled),
   onGlobalHotkey: (cb) => ipcRenderer.on('hotkeys:triggered', (_, shortcut) => cb(shortcut)),
   updaterCheck: () => ipcRenderer.invoke('updater:check'),
   updaterDownload: () => ipcRenderer.invoke('updater:download'),

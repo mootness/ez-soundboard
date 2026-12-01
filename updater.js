@@ -231,8 +231,9 @@ function checkForUpdates({ silent = false } = {}) {
   autoUpdater.checkForUpdates()?.catch(() => {})
 }
 
-// What someone helping with a problem needs to see, without the Windows user name in it
-function diagnosticInfo() {
+// What someone helping with a problem needs to see, without the Windows user name in it.
+// `extra`: more lines from the rest of the app, shown before the update log.
+function diagnosticInfo(extra = []) {
   let recentLog = '(nothing logged yet)'
   try {
     recentLog = fs.readFileSync(LOG_PATH, 'utf-8').trim().split('\n').slice(-60).join('\n')
@@ -244,6 +245,7 @@ function diagnosticInfo() {
     `Windows ${os.release()}`,
     `Smart App Control: ${smartAppControl}`,
     `Installed in: ${path.dirname(app.getPath('exe'))}`,
+    ...extra,
     '',
     'Update log:',
     recentLog
