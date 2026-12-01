@@ -665,7 +665,8 @@ html, body {
 }
 
 /* ── Shortcut Modal ───────────────────────────── */
-.shortcut-modal { text-align: center; }
+/* Wide enough for a long combo in the box and the Global hotkeys switch on one line */
+.shortcut-modal { text-align: center; width: 400px; }
 .shortcut-modal h3 { margin-bottom: 6px; }
 
 .shortcut-modal-for {
@@ -678,11 +679,13 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 72px;
+  min-height: 72px; /* grows for "Current: Ctrl+Alt+Shift+F12 — press a new key…" */
+  padding: 6px 12px;
+  line-height: 1.3;
   border-radius: 10px;
   border: 2px dashed var(--border);
   background: var(--bg);
-  font-size: 1.4rem;
+  font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-muted);
@@ -703,6 +706,17 @@ html, body {
   margin-bottom: 14px;
 }
 
+.shortcut-global {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--text);
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+.shortcut-global input { accent-color: var(--accent); cursor: pointer; }
+
 .shortcut-global-note {
   font-size: 0.72rem;
   line-height: 1.5;
@@ -713,7 +727,12 @@ html, body {
   padding: 6px 10px;
   margin-bottom: 14px;
 }
-.shortcut-global-note.hidden { display: none; }
+/* Off: shortcuts work only in this window — said plainly, without the accent colour */
+.shortcut-global-note.off {
+  color: var(--text-muted);
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.12);
+}
 
 /* ── Range Input Global ───────────────────────── */
 input[type=range] {

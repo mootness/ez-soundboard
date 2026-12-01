@@ -376,23 +376,50 @@ function onGlobalHotkey(shortcut) {
   }
 }
 
+// What the last 'hotkeys:set' asked for and got (accelerators), for Copy Diagnostic Info
+let hotkeyStatus = { enabled: false, working: [], failed: [] }
+
 // Global hotkeys — tile shortcuts registered system-wide so they work while another app
 // (e.g. a game) is focused. Returns the shortcuts that couldn't be registered, usually
 // because another app already owns that key combo.
-ipcMain.handle('hotkeys:set', (_, hotkeys) => {
+ipcMain.handle('hotkeys:set', (_, hotkeys, enabled) => {
   globalShortcut.unregisterAll()
   const failed = []
+  hotkeyStatus = { enabled: !!enabled, working: [], failed: [] }
   for (const { shortcut, accelerator } of hotkeys) {
+    let ok = false
     try {
-      const ok = globalShortcut.register(accelerator, () => onGlobalHotkey(shortcut))
-      if (!ok) failed.push(shortcut)
+      ok = globalShortcut.register(accelerator, () => onGlobalHotkey(shortcut))
     } catch (e) {
       console.error('Invalid accelerator:', accelerator, e)
-      failed.push(shortcut)
     }
+    if (!ok) failed.push(shortcut)
+    hotkeyStatus[ok ? 'working' : 'failed'].push(accelerator)
   }
   return failed
 })
+
+// 'yes' / 'no' once known. Read once at startup for Copy Diagnostic Info: people try running
+// the app as administrator to get hotkeys working in games.
+let runningAsAdmin = 'unknown'
+function readRunningAsAdmin() {
+  const whoami = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'whoami.exe')
+  execFile(whoami, ['/groups'], { windowsHide: true }, (err, stdout) => {
+    // High (or System) mandatory level: the app was started elevated
+    if (!err) runningAsAdmin = /S-1-16-(12288|16384)\b/.test(stdout) ? 'yes' : 'no'
+  })
+}
+
+function hotkeyDiagnostics() {
+  const { enabled, working, failed } = hotkeyStatus
+  const list = (keys) => keys.length ? ` (${keys.join(', ')})` : ''
+  return [
+    enabled
+      ? `Global hotkeys: on, ${working.length} working${list(working)}${failed.length ? `, ${failed.length} not working${list(failed)}` : ''}`
+      : 'Global hotkeys: off (shortcuts only work while the window is active)',
+    `Running as administrator: ${runningAsAdmin}`
+  ]
+}
 
 function createAppMenu() {
   const menu = Menu.buildFromTemplate([
@@ -442,7 +469,7 @@ function createAppMenu() {
           // For support: the user pastes this wherever they're asking for help
           label: 'Copy Diagnostic Info',
           click: () => {
-            clipboard.writeText(diagnosticInfo())
+            clipboard.writeText(diagnosticInfo(hotkeyDiagnostics()))
             mainWindow?.webContents.send('show-info', 'Diagnostic info copied — paste it into your message')
           }
         },
@@ -474,6 +501,7 @@ if (app.isPackaged && !app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     ensureDirectories()
     readAppSettings()
+    readRunningAsAdmin()
     createWindow()
     createTray()
     createAppMenu()

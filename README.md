@@ -40,7 +40,7 @@ The installer isn't code-signed, so Windows may show "Windows protected your PC"
 
 Right-click a tile → **Set shortcut key**, then press a key or hold Ctrl / Alt / Shift and press a key for a combo.
 
-By default shortcuts only work while EZ Soundboard is the focused window. Turn on **Global hotkeys** in the toolbar to make them work everywhere — in a game, in Discord, anywhere. While it's on, the keys you bind are captured system-wide (pressing them won't type in other apps), so combos like `Alt+1` or numpad keys are the safest choices. If a combo is already used by another app, the status bar says so and that shortcut keeps working only while EZ Soundboard is focused.
+By default shortcuts only work while EZ Soundboard is the active window. To make them work everywhere — in a game, in Discord, anywhere — turn on **Global hotkeys**: tick **Also work in games and other apps** in the shortcut dialog, click **⌨ Global hotkeys** in the toolbar (hidden when the window is short), or use the button in **?** → Discord setup. While it's on, the keys you bind are captured system-wide (pressing them won't type in other apps), so combos like `Alt+1` or numpad keys are the safest choices. If a combo is already used by another app, that shortcut keeps working only while EZ Soundboard is focused. The status bar and the **?** panel name it, so you can pick a different combo.
 
 ---
 
@@ -117,7 +117,7 @@ Next to it, `soundboard.backup.json` is the board as it was the last time the ap
 - **"Smart App Control blocked…"** — some Windows 11 PCs have Smart App Control turned on. It only lets code-signed apps install, EZ Soundboard isn't code-signed, and Windows offers no "run anyway" for it. Downloading the installer manually is blocked the same way. Your choices:
   - **Keep the version you have.** It keeps working; you just don't get the update.
   - **Turn Smart App Control off**: Windows Security → App & browser control → Smart App Control settings → Off, then update or install again. It is a real protection, so that's your decision. On Windows with the April 2026 update or newer it can be turned back on later; on older versions, turning it off is permanent until Windows is reset. If you turn it back on, it may block the app again.
-- **Asking for help** — **Help → Copy Diagnostic Info** copies the app version, whether Smart App Control is on, and the update log to the clipboard, ready to paste. The log itself is `%APPDATA%\ez-soundboard\updater.log`.
+- **Asking for help** — **Help → Copy Diagnostic Info** copies the app version, whether Smart App Control is on, which global hotkeys work, whether the app runs as administrator, and the update log to the clipboard, ready to paste. The log itself is `%APPDATA%\ez-soundboard\updater.log`.
 
 ---
 

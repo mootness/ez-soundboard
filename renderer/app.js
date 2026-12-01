@@ -37,6 +37,9 @@ let monitorSinkId = ''
 let searchQuery = ''
 let globalHotkeys = false
 let lastHotkeySync = null   // JSON of the hotkeys last sent to the main process
+// Shortcuts that should be global but only work while focused (no global key for them, or
+// another app already has the combo), from the last sync
+let hotkeysFocusedOnly = []
 
 // Context menu state
 let ctxTileId = null
@@ -75,6 +78,7 @@ const shortcutCaptureLabel = document.getElementById('shortcutCaptureLabel')
 const shortcutClearBtn   = document.getElementById('shortcutClearBtn')
 const shortcutCancelBtn  = document.getElementById('shortcutCancelBtn')
 const shortcutGlobalNote = document.getElementById('shortcutGlobalNote')
+const shortcutGlobalBox = document.getElementById('shortcutGlobalBox')
 const globalHotkeysBtn   = document.getElementById('globalHotkeysBtn')
 
 const searchInput    = document.getElementById('searchInput')
@@ -882,31 +886,48 @@ async function syncGlobalHotkeys() {
       hotkeys.push({ shortcut, accelerator: toAccelerator(shortcut) })
     })
   }
-  const key = JSON.stringify(hotkeys)
+  // The on/off state goes too, for Help > Copy Diagnostic Info
+  const key = JSON.stringify([globalHotkeys, hotkeys])
   if (key === lastHotkeySync) return
   lastHotkeySync = key
 
-  const failed = await window.api.setGlobalHotkeys(hotkeys.filter(h => h.accelerator))
+  const failed = await window.api.setGlobalHotkeys(hotkeys.filter(h => h.accelerator), globalHotkeys)
   const focusedOnly = [...hotkeys.filter(h => !h.accelerator).map(h => h.shortcut), ...failed]
+  // While the shortcut dialog is open nothing is registered, which says nothing about the keys
+  if (shortcutModal.classList.contains('hidden')) hotkeysFocusedOnly = focusedOnly
   if (focusedOnly.length) {
     setInfo(`Only work while focused (key unsupported or used by another app): ${focusedOnly.map(formatShortcutKey).join(', ')}`)
   }
+  if (!helpModal.classList.contains('hidden')) refreshSetup()
 }
 
+// The toolbar button and the switch in the shortcut dialog
 function updateGlobalHotkeysBtn() {
   globalHotkeysBtn.classList.toggle('active', globalHotkeys)
   globalHotkeysBtn.setAttribute('aria-pressed', String(globalHotkeys))
+  shortcutGlobalBox.checked = globalHotkeys
+  shortcutGlobalNote.classList.toggle('off', !globalHotkeys)
+  shortcutGlobalNote.textContent = globalHotkeys
+    ? 'On: the key is captured in every app (it won\'t type there), so combos like Alt+1 are safest.'
+    : 'Off: shortcuts only work while EZ Soundboard is the active window.'
 }
 
-globalHotkeysBtn.addEventListener('click', () => {
-  globalHotkeys = !globalHotkeys
-  config.settings.globalHotkeys = globalHotkeys
+// Global hotkeys are off by default, and the toolbar button is hidden in short windows, so they
+// can also be turned on from the shortcut dialog and the Discord setup panel
+function setGlobalHotkeysEnabled(on) {
+  globalHotkeys = on
+  config.settings.globalHotkeys = on
   updateGlobalHotkeysBtn()
-  setInfo(globalHotkeys
+  setInfo(on
     ? 'Global hotkeys on — shortcuts work even when other apps are focused'
     : 'Global hotkeys off — shortcuts work only while EZ Soundboard is focused')
   saveConfig()
-})
+  if (!helpModal.classList.contains('hidden')) refreshSetup()
+}
+
+globalHotkeysBtn.addEventListener('click', () => setGlobalHotkeysEnabled(!globalHotkeys))
+// Takes effect when the dialog closes: nothing is registered while it's open
+shortcutGlobalBox.addEventListener('change', () => setGlobalHotkeysEnabled(shortcutGlobalBox.checked))
 
 window.api.onGlobalHotkey((shortcut) => {
   const tile = buildShortcutMap().get(shortcut)
@@ -1159,7 +1180,6 @@ function showShortcutModal(tile) {
   shortcutModalFor.textContent = `Tile: "${tile.label || 'Untitled'}"`
   shortcutCaptureLabel.textContent = prompt
   shortcutCaptureBox.classList.remove('captured')
-  shortcutGlobalNote.classList.toggle('hidden', !globalHotkeys)
   shortcutModal.classList.remove('hidden')
   syncGlobalHotkeys()
 
@@ -1508,6 +1528,18 @@ function setupStatus() {
       action: { label: 'Open sound settings', run: () => window.api.openSoundSettings() } })
   } else if (callDucking === 'off') {
     rows.push({ state: 'ok', text: "Windows won't turn the soundboard down during calls" })
+  }
+
+  if (buildShortcutMap().size) {
+    if (!globalHotkeys) {
+      rows.push({ state: 'warn', text: 'Your shortcuts only work while EZ Soundboard is the active window, not in games.',
+        action: { label: 'Turn on Global hotkeys', run: () => setGlobalHotkeysEnabled(true) } })
+    } else if (hotkeysFocusedOnly.length) {
+      const keys = hotkeysFocusedOnly.map(formatShortcutKey).join(', ')
+      rows.push({ state: 'warn', text: `${keys} only ${hotkeysFocusedOnly.length > 1 ? 'work' : 'works'} in this window: another app already uses ${hotkeysFocusedOnly.length > 1 ? 'them' : 'it'}, or the key can't be global. Pick a different combo.` })
+    } else {
+      rows.push({ state: 'ok', text: 'Your shortcuts work in games and other apps' })
+    }
   }
 
   return { rows, needsAttention: !!cable && !outputIsCable }
