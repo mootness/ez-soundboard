@@ -51,7 +51,7 @@ Open **?** or **Help → Audio Setup**. Leave Output on **Default** and Monitor 
 
 ### Optional voice chat example
 
-If VB-CABLE is already installed, select **CABLE Input** for Output and your headphones for Monitor. Select **CABLE Output** for input in Discord and your headphones for chat playback. Choose a physical microphone in the soundboard and turn on **Mix my microphone into Output** if you want to send your voice too. Check both levels in a private test call. EZ Soundboard does not install drivers.
+If VB-CABLE is already installed, click **Use VB-CABLE** or select **CABLE Input** (sometimes **Speakers (VB-Audio Virtual Cable)**) for Output and your headphones for Monitor. Select **CABLE Output** for input in Discord and your headphones for chat playback. Choose a physical microphone in the soundboard and turn on **Mix my microphone into Output** if you want to send your voice too. Check both levels in a private test call. EZ Soundboard does not install drivers.
 
 **Mic can stay live in the tray.** Use the Mic button or the tray menu to mute. Stop All stops clips only. Quit the app to release your global shortcuts and microphone. On restart, a saved explicit Output can restore mic mixing. Check your devices after changing headsets.
 
@@ -92,9 +92,9 @@ The app saves your board in `soundboard.json`.
 - **Standalone app and `npm start`** use `%APPDATA%\ez-soundboard\`
 - **Portable build:** `EZSoundboard-data\` folder next to the exe
 
-Audio files aren't copied — tiles point to your files where they are, so keep them in place.
+Tiles reference the original media. Keep files in place on a local or mapped drive. Direct UNC paths are unsupported in this branch.
 
-Next to it, `soundboard.backup.json` is the board as it was the last time the app started. If `soundboard.json` is ever damaged, the app restores from that copy by itself and keeps the damaged file as `soundboard.damaged-<number>.json`. `app-settings.json` holds what closing the window does (**When Closing the Window**).
+The last usable board is backed up as `soundboard.backup.json` at startup. If the main file is unreadable, the app sets it aside as `soundboard.damaged-<number>.json` and attempts recovery. After recovery Mic and global hotkeys are off until you enable them again. `app-settings.json` holds what closing the window does (**When Closing the Window**).
 
 ---
 

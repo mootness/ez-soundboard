@@ -11,6 +11,8 @@
   "scripts": {
     "test": "node --test",
     "test:smoke": "node scripts/smoke.cjs",
+    "test:formats": "node scripts/smoke.cjs --formats",
+    "test:cable": "node scripts/smoke.cjs --cable",
     "start": "electron .",
     "start:store": "electron . --store-preview",
     "build": "electron-builder --win",

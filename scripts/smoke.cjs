@@ -10,10 +10,16 @@ async function run() {
   const temp = fs.mkdtempSync(path.join(dist, 'smoke-'))
   const archive = path.join(temp, 'app.asar')
   await archiveApp(temp, archive)
-  for (const mode of ['--store-preview', '--store-archive']) {
+  const cable = process.argv.includes('--cable')
+  const formats = process.argv.includes('--formats')
+  if (formats) require('./check-media.cjs').generateClips(temp)
+  const modes = formats || cable ? ['--store-archive'] : ['--store-preview', '--store-archive', '--store-relaunch']
+  for (const mode of modes) {
     console.log('Testing ' + mode.slice(2))
-    const result = spawnSync(require('electron'), [path.join(__dirname, 'smoke-window.cjs'), temp, mode], {
-      stdio: 'inherit', windowsHide: true, timeout: 45000
+    const args = [path.join(__dirname, 'smoke-window.cjs'), temp, mode]
+    if (cable) args.push('--cable')
+    const result = spawnSync(require('electron'), args, {
+      stdio: 'inherit', windowsHide: true, timeout: formats ? 110000 : 45000
     })
     if (result.error) throw result.error
     if (result.status !== 0 || !fs.existsSync(path.join(temp, mode + '-passed'))) {

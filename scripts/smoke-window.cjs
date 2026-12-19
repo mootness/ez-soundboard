@@ -4,7 +4,7 @@ const path = require('node:path')
 const { app, Menu, globalShortcut } = require('electron')
 const temp = process.argv[2]
 const mode = process.argv[3]
-assert.ok(['--store-preview', '--store-archive'].includes(mode))
+assert.ok(['--store-preview', '--store-archive', '--store-relaunch'].includes(mode))
 const preview = mode === '--store-preview'
 const profile = path.join(temp, preview ? 'EZ Soundboard Store Preview' : 'EZ Soundboard Store')
 assert.equal(path.dirname(temp), path.resolve(__dirname, '../dist'))
@@ -14,7 +14,8 @@ app.setPath('userData', temp)
 app.setPath('sessionData', temp)
 app.disableHardwareAcceleration()
 app.commandLine.appendSwitch('mute-audio')
-app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+const cable = process.argv.includes('--cable')
+if (!cable) app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 process.env.EZ_SMOKE_TEST = '1'
 
 // One second of mono 16-bit PCM. Verify signal after the Web Audio graph,
@@ -42,7 +43,8 @@ function fail(error) {
   console.error(error)
   app.exit(1)
 }
-setTimeout(() => fail('Smoke test timed out'), 30000)
+const formats = fs.existsSync(path.join(temp, 'formats'))
+setTimeout(() => fail('Smoke test timed out'), formats ? 95000 : 30000)
 process.on('uncaughtException', fail)
 process.on('unhandledRejection', fail)
 
@@ -76,6 +78,20 @@ app.on('browser-window-created', (_, window) => {
     await run('closeSetup()')
     assert.equal(await run("!!document.querySelector('.toolbar #audioOutputSelect')"), true)
     console.log('PASS  Isolated profile, Store menu, sandbox, audio setup and default mic state')
+    if (mode === '--store-relaunch') {
+      assert.deepEqual(await run('[getPage().name, getTileBySlot(5).label, masterVolume, globalHotkeys, micSettings.enabled]'),
+        ['Favourites', 'Clap', 1.6, false, false])
+      console.log('PASS  A fresh Electron process reopened the previous board and respected mute')
+      fs.writeFileSync(path.join(temp, mode + '-passed'), '')
+      app.quit()
+      return
+    }
+    if (cable) {
+      await require('./check-cable.cjs').checkCable(run)
+      fs.writeFileSync(path.join(temp, mode + '-passed'), '')
+      app.quit()
+      return
+    }
     const wav = path.join(temp, 'Clip #1 + 50% café.wav')
     fs.writeFileSync(wav, tone())
     const file = JSON.stringify(wav)
@@ -92,6 +108,7 @@ app.on('browser-window-created', (_, window) => {
     })()`)
     assert.ok(db > -50 && db < 0, 'Missing output signal at ' + db + ' dBFS')
     console.log('PASS  WAV playback through the limiter and meter at ' + db.toFixed(1) + ' dBFS')
+    if (formats) await require('./check-media.cjs').checkClips(temp, run)
     const output = await run("audioDevices.outputs.find(d => /fake/i.test(d.label) && d.deviceId !== 'communications')?.deviceId")
     assert.ok(output, 'Chromium did not supply a synthetic audio output')
     await run(`audioOutputSelect.value = ${JSON.stringify(output)}; switchOutput('main', audioOutputSelect)`)
@@ -118,6 +135,7 @@ app.on('browser-window-created', (_, window) => {
     await run('saveConfig()')
     assert.ok(fs.existsSync(path.join(profile, 'soundboard.json')))
     assert.equal(fs.existsSync(path.join(profile, 'updater.log')), false)
+    if (!formats) await require('./check-board.cjs').checkBoard({ page, run, profile, tone })
     fs.writeFileSync(path.join(temp, mode + '-passed'), '')
     app.quit()
   })

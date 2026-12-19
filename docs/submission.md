@@ -24,7 +24,7 @@ No app sign-in, subscription, third-party chat service or virtual cable is requi
 2. Select an empty tile and choose a local audio file. Click the tile to play it. Adjust Master volume and use Stop All. Restart to check that the board is retained.
 3. Right-click a tile and assign an unused key combination. Enable Global hotkeys, focus another app and try the shortcut. Disable the option to release it. A conflict may require a different combination.
 4. With headphones and a physical mic, open Audio setup, select the devices, enable microphone mixing briefly and verify the meter. Minimize to the tray, right-click the app icon and mute. Quit from the tray to end the process.
-5. Optional routing works with audio endpoints already provided by Windows. With an existing VB-CABLE setup, Output can be CABLE Input and a separate chat app can use CABLE Output as its recording input. A virtual cable is optional for local operation. The app never downloads, installs or updates driver software.
+5. Optional routing works with audio endpoints already provided by Windows. With an existing VB-CABLE setup, Output can be CABLE Input or Speakers (VB-Audio Virtual Cable) and a separate chat app can use CABLE Output as its recording input. A virtual cable is optional for local operation. The app never downloads, installs or updates driver software.
 
 The Store handles updates. The Store package has no standalone updater, external installer, background service or login requirement.
 

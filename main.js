@@ -93,6 +93,18 @@ function defaultConfig() {
   }
 }
 
+// Only a usable board can replace a backup. Parsing alone accepts {} or an
+// empty pages array and would erase the last working board on the next save.
+function loadBoard(file) {
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const validTile = tile => Number.isInteger(tile?.slot) && tile.slot >= 0 && tile.slot < 25
+  if (!Array.isArray(config?.pages) || !config.pages.length ||
+      !config.pages.every(page => Array.isArray(page?.tiles) && page.tiles.every(validTile))) {
+    throw new Error('Invalid soundboard pages or tile slots')
+  }
+  return config
+}
+
 // Reads the board. A damaged file (say the PC lost power mid-save) used to load as an empty
 // board, and the first change then saved that empty board over it. Now the damaged file is set
 // aside and the copy kept from the last good start is used instead.
@@ -100,7 +112,7 @@ function readConfig() {
   if (!fs.existsSync(CONFIG_PATH) && !fs.existsSync(CONFIG_BACKUP_PATH)) return defaultConfig() // first run
 
   try {
-    const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'))
+    const config = loadBoard(CONFIG_PATH)
     try {
       fs.copyFileSync(CONFIG_PATH, CONFIG_BACKUP_PATH)
     } catch (e) {
@@ -120,9 +132,13 @@ function readConfig() {
     console.error('Failed to set the damaged config aside:', e)
   }
   try {
-    const config = JSON.parse(fs.readFileSync(CONFIG_BACKUP_PATH, 'utf-8'))
-    writeConfig(config)
-    startupNotice = 'Your soundboard file was missing or damaged — restored it from the last time the app started'
+    const config = loadBoard(CONFIG_BACKUP_PATH)
+    // A later mute or hotkey opt-out might be missing from an older backup.
+    if (config.settings?.mic) config.settings.mic.enabled = false
+    if (config.settings) config.settings.globalHotkeys = false
+    startupNotice = writeConfig(config)
+      ? 'Restored your board from backup. Mic and global hotkeys are off.'
+      : 'Recovered your board but could not save it. Check folder permissions.'
     return config
   } catch (e) {
     console.error('Failed to restore config from backup:', e)
@@ -384,11 +400,12 @@ ipcMain.handle('dialog:openFolder', async () => {
   if (result.canceled || result.filePaths.length === 0) return null
   const folderPath = result.filePaths[0]
 
-  const files = fs.readdirSync(folderPath)
-    .filter(f => MEDIA_EXTS.includes(path.extname(f).slice(1).toLowerCase()))
-    .map(f => ({
-      name: path.basename(f, path.extname(f)),
-      file: path.join(folderPath, f)
+  const entries = await fs.promises.readdir(folderPath, { withFileTypes: true })
+  const files = entries
+    .filter(entry => entry.isFile() && isMediaFile(path.join(folderPath, entry.name)))
+    .map(({ name }) => ({
+      name: path.basename(name, path.extname(name)),
+      file: path.join(folderPath, name)
     }))
 
   return { folderPath, files }

@@ -187,7 +187,7 @@ function renderPages() {
 
     nameEl.addEventListener('dblclick', (e) => {
       e.stopPropagation()
-      showPageRenameModal(page)
+      showRenameModal(page, 'name')
     })
 
     tab.appendChild(nameEl)
@@ -206,8 +206,11 @@ function renderPages() {
     }
 
     tab.addEventListener('click', () => {
+      // Replacing the tab after the first click loses the double-click target.
+      if (currentPageIndex === idx) return
       currentPageIndex = idx
-      renderPages()
+      pageTabs.querySelector('.active')?.classList.remove('active')
+      tab.classList.add('active')
       renderTiles()
     })
 
@@ -234,9 +237,7 @@ function addPage() {
 function deletePage(idx) {
   config.pages[idx].tiles.forEach(t => stopTileAudio(t.id))
   config.pages.splice(idx, 1)
-  if (currentPageIndex >= config.pages.length) {
-    currentPageIndex = config.pages.length - 1
-  }
+  if (idx < currentPageIndex || currentPageIndex >= config.pages.length) currentPageIndex--
   saveConfig()
   renderPages()
   renderTiles()
@@ -253,7 +254,10 @@ function renderTiles() {
   const page = getPage()
   if (!page) return
 
-  for (let slot = 0; slot < getTilesPerPage(); slot++) {
+  // A smaller grid should never hide clips saved in higher slots. Keep the
+  // original slot numbers and allow any extra rows to scroll.
+  const slots = page.tiles.reduce((count, tile) => Math.max(count, tile.slot + 1), getTilesPerPage())
+  for (let slot = 0; slot < slots; slot++) {
     const tile = page.tiles.find(t => t.slot === slot)
     const el = tile ? buildTileEl(tile, slot) : buildEmptyTileEl(slot)
     tileGrid.appendChild(el)
@@ -392,6 +396,7 @@ function buildTileEl(tile, slot, pageIdx = currentPageIndex) {
       const file = e.dataTransfer.files[0]
       const ext = file.name.split('.').pop().toLowerCase()
       if (MEDIA_EXTS.includes(ext)) {
+        stopTileAudio(tile.id)
         tile.file = window.api.getPathForFile(file)
         tile.label = tile.label || stripExtension(file.name)
         delete tile.level
@@ -722,8 +727,18 @@ function showLevelInfo(tile) {
 
 // ── Import Folder ─────────────────────────────
 importFolderBtn.addEventListener('click', async () => {
-  const result = await window.api.selectFolder()
-  if (!result || !result.files) return
+  let result
+  try {
+    result = await window.api.selectFolder()
+  } catch {
+    setInfo('Could not read the folder. Check its location and permissions.')
+    return
+  }
+  if (!result?.files) return
+  if (!result.files.length) {
+    setInfo('No supported media files found. Choose a folder on a local or mapped drive.')
+    return
+  }
 
   const { files } = result
   let added = 0
@@ -1039,6 +1054,7 @@ ctxChangeFile.addEventListener('click', async () => {
   hideContextMenu()
   const result = await window.api.selectFile()
   if (!result) return
+  stopTileAudio(tile.id)
   tile.file = result.file
   delete tile.level
   saveConfig()
@@ -1080,85 +1096,49 @@ document.addEventListener('contextmenu', (e) => {
 window.addEventListener('resize', hideContextMenu)
 
 // ── Rename Modal ──────────────────────────────
-function showRenameModal(tile) {
-  renameInput.value = tile.label || ''
+// Register the handlers once. Every close path, including the backdrop,
+// clears the target so a later confirmation can only rename one item.
+let renameTarget = null
+function showRenameModal(item, field = 'label') {
+  renameTarget = { item, field }
+  renameModal.querySelector('h3').textContent = field === 'name' ? 'Rename Page' : 'Rename Tile'
+  renameInput.value = item[field] || ''
   renameModal.classList.remove('hidden')
   renameInput.focus()
   renameInput.select()
-
-  function doRename() {
-    const newLabel = renameInput.value.trim()
-    if (newLabel) {
-      tile.label = newLabel
-      saveConfig()
-      renderTiles()
-      setInfo(`Renamed to: ${newLabel}`)
-    }
-    hideRenameModal()
-    cleanup()
-  }
-
-  function cleanup() {
-    renameConfirmBtn.removeEventListener('click', doRename)
-    renameCancelBtn.removeEventListener('click', cancel)
-    renameInput.removeEventListener('keydown', keyHandler)
-  }
-
-  function cancel() { hideRenameModal(); cleanup() }
-
-  function keyHandler(e) {
-    if (e.key === 'Enter') doRename()
-    if (e.key === 'Escape') cancel()
-  }
-
-  renameConfirmBtn.addEventListener('click', doRename)
-  renameCancelBtn.addEventListener('click', cancel)
-  renameInput.addEventListener('keydown', keyHandler)
 }
 
 function hideRenameModal() {
+  renameTarget = null
   renameModal.classList.add('hidden')
 }
 
-renameModal.addEventListener('click', (e) => {
+function confirmRename() {
+  if (!renameTarget) return
+  const { item, field } = renameTarget
+  const name = renameInput.value.trim()
+  hideRenameModal()
+  if (!name) return
+  item[field] = name
+  saveConfig()
+  if (field === 'name') renderPages()
+  renderTiles()
+  setInfo(`Renamed to: ${name}`)
+}
+
+renameConfirmBtn.addEventListener('click', confirmRename)
+renameCancelBtn.addEventListener('click', hideRenameModal)
+renameInput.addEventListener('keydown', e => {
+  if (e.isComposing) return
+  if (e.key === 'Enter') {
+    e.stopPropagation()
+    confirmRename()
+  }
+  if (e.key === 'Escape') hideRenameModal()
+})
+renameModal.addEventListener('click', e => {
   if (e.target === renameModal) hideRenameModal()
 })
-
-function showPageRenameModal(page) {
-  renameInput.value = page.name || ''
-  renameModal.classList.remove('hidden')
-  renameInput.focus()
-  renameInput.select()
-
-  function doRename() {
-    const newName = renameInput.value.trim()
-    if (newName) {
-      page.name = newName
-      saveConfig()
-      renderPages()
-      setInfo(`Page renamed to: ${newName}`)
-    }
-    hideRenameModal()
-    cleanup()
-  }
-
-  function cleanup() {
-    renameConfirmBtn.removeEventListener('click', doRename)
-    renameCancelBtn.removeEventListener('click', cancel)
-    renameInput.removeEventListener('keydown', keyHandler)
-  }
-
-  function cancel() { hideRenameModal(); cleanup() }
-
-  function keyHandler(e) {
-    if (e.key === 'Enter') doRename()
-    if (e.key === 'Escape') cancel()
-  }
-
-  renameConfirmBtn.addEventListener('click', doRename)
-  renameCancelBtn.addEventListener('click', cancel)
-  renameInput.addEventListener('keydown', keyHandler)
-}
 
 // ── Shortcut Modal ────────────────────────────
 
@@ -1175,6 +1155,7 @@ const BLOCKED_SHORTCUT_CODES = new Set(['F12', 'CapsLock'])
 const BLOCKED_SHORTCUTS = new Set(['Alt+F4'])
 
 function showShortcutModal(tile) {
+  let closeTimer
   const prompt = tile.shortcut
     ? `Current: ${formatShortcutKey(tile.shortcut)} — press a new key to replace`
     : 'Press any key…'
@@ -1194,6 +1175,7 @@ function showShortcutModal(tile) {
     e.preventDefault()
     e.stopPropagation()
     if (e.code === 'Escape') { cleanup(); return }
+    if (closeTimer || e.repeat) return
     if (MODIFIER_CODES.has(e.code)) { showHeldModifiers(e); return }
 
     const shortcut = shortcutFromEvent(e)
@@ -1212,7 +1194,7 @@ function showShortcutModal(tile) {
     renderTiles()
 
     // Auto-close after brief pause so user can see the confirmation
-    setTimeout(cleanup, 800)
+    closeTimer = setTimeout(cleanup, 800)
   }
 
   function onKeyUp(e) {
@@ -1222,6 +1204,7 @@ function showShortcutModal(tile) {
   }
 
   function cleanup() {
+    clearTimeout(closeTimer)
     document.removeEventListener('keydown', onKey, true)
     document.removeEventListener('keyup', onKeyUp, true)
     shortcutClearBtn.removeEventListener('click', onClear)
@@ -1533,6 +1516,18 @@ function setupStatus() {
     rows.push({ state: 'bad', text: 'Output unavailable. Choose a connected device.' })
   } else {
     rows.push({ state: 'ok', text: 'Clips go to ' + (output?.label || (output ? 'the selected Output' : 'your default playback device')) })
+  }
+  const cable = audioDevices.outputs.find(d =>
+    d.deviceId !== 'communications' && /VB-Audio.*Cable/i.test(d.label))
+  if (cable && cable.deviceId !== selectedSinkId) {
+    rows.push({
+      state: 'info', text: 'Optional voice chat output: ' + cable.label,
+      action: { label: 'Use VB-CABLE', run: () => {
+        if (switchingRoute) return
+        audioOutputSelect.value = cable.deviceId
+        return switchOutput('main', audioOutputSelect)
+      } }
+    })
   }
   if (monitorSinkId && !monitor) {
     rows.push({ state: 'warn', text: 'Monitor unavailable. Reconnect it or choose another device.' })

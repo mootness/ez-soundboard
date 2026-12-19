@@ -16,7 +16,9 @@ npm run build:store:preview
 ```
 
 - **Unit and package tests** cover microphone races, routing, identity validation, capability declarations and the application archive.
-- **Electron smoke test** runs both the development preview and the Store ASAR payload with temporary profiles, a generated WAV, synthetic audio devices and muted output. It registers and releases Ctrl+Alt+Shift+F24 briefly. It does not install anything.
+- **Electron smoke test** runs both the development preview and the Store ASAR payload with temporary profiles, generated WAV files, synthetic audio devices and muted output. It registers and releases Ctrl+Alt+Shift+F24 briefly. It exercises board editing, a process restart and recovery. The incomplete-board and missing-device cases deliberately produce warnings.
+- **Optional media test** uses `npm run test:formats` with FFmpeg on PATH. It generates short samples for all advertised extensions and checks the playback meter and loudness measurement. FFmpeg is a test tool only.
+- **Optional route test** uses `npm run test:cable` on a Windows PC with VB-CABLE and another output. It selects real devices in a muted disposable profile without requesting microphone capture or playing a clip. See the [release checks](release-checks.md) for the coverage limits.
 - **Preview MSIX** appears in `dist/store` with `PREVIEW` in the filename. Its identity is artificial. Use it only for build inspection. Never install, submit or share it as the release.
 
 For interactive testing, quit the standalone app from the tray so it releases its shortcuts. Run `npm run start:store`. The preview uses `%APPDATA%\EZ Soundboard Store Preview`. The installed Store app uses a separate `EZ Soundboard Store` profile, which Windows may redirect into the package's per-user storage. Each starts with a blank board. Keep a backup of the standalone board and leave its original files in place. There is no automatic migration. The regular `npm start` uses the standalone data folder.
@@ -27,7 +29,7 @@ For interactive testing, quit the standalone app from the tray so it releases it
 | --- | --- |
 | No cable, Mic off | Add a local WAV or MP3. Click its tile, stop it, change volume and try Test sound. Default playback works. |
 | Global shortcuts | Bind an unused combination and enable Global hotkeys. Try it with another app focused, in the tray and in the target game. Test a conflict and confirm a clear warning. Quit and confirm the key is released. |
-| Optional VB-CABLE | Set Output to CABLE Input, Monitor to headphones, Discord input to CABLE Output and Discord playback to headphones. In a private test call check clips, a physical mic, both together and Monitor volume. Monitor should carry clips only. |
+| Optional VB-CABLE | Set Output to CABLE Input (sometimes Speakers (VB-Audio Virtual Cable)), Monitor to headphones, Discord input to CABLE Output and Discord playback to headphones. In a private test call check clips, a physical mic, both together and Monitor volume. Monitor should carry clips only. |
 | Mic control | Verify Windows denial, mute during startup, tray mute and quit. Stop All leaves the mic unchanged. Switching Output stops capture. Re-enable only after confirming the destination. |
 | Device recovery | Disconnect a selected device, sleep and resume, then restart with the saved Output missing. Check that Mic stays off when routing cannot be established. Reconnect and select devices again. |
 | Installed package | Repeat on a clean standard account using the private Store install. Exercise update, uninstall and reinstall with Windows security features enabled. Confirm that the standalone board stays intact. |
