@@ -4,7 +4,7 @@
 ═══════════════════════════════════════════════ */
 
 // File types Chromium can play the sound of — video files play their audio track.
-// Keep in sync with MEDIA_EXTS in main.js.
+// Keep in sync with MEDIA_EXTS in board-backup.js.
 const MEDIA_EXTS = [
   'mp3', 'wav', 'ogg', 'oga', 'opus', 'flac', 'm4a', 'aac', 'weba', 'webm', 'mka',
   'mp4', 'm4v', 'mov', 'mkv', 'ogv', '3gp'
@@ -107,6 +107,36 @@ const renameModal  = document.getElementById('renameModal')
 const renameInput  = document.getElementById('renameInput')
 const renameCancelBtn  = document.getElementById('renameCancelBtn')
 const renameConfirmBtn = document.getElementById('renameConfirmBtn')
+
+// The main process owns all native file dialogs and file operations.
+const transferDialog = document.getElementById('transferDialog')
+const transferState = document.getElementById('transferState')
+const transferProgress = document.getElementById('transferProgress')
+const transferMute = document.getElementById('transferMute')
+const transferCancel = document.getElementById('transferCancel')
+window.api.onBoardProgress((label, index, total) => {
+  if (!label) { transferDialog.close(); return }
+  if (!transferDialog.open) {
+    transferCancel.disabled = false
+    transferMute.classList.toggle('hidden', !micSettings.enabled)
+    transferDialog.showModal()
+  }
+  if (transferCancel.disabled) return
+  transferState.textContent = total ? `${label} ${index} of ${total}` : label
+  if (total) {
+    transferProgress.max = total
+    transferProgress.value = index
+  } else transferProgress.removeAttribute('value')
+})
+function cancelTransfer(event) {
+  event.preventDefault()
+  transferCancel.disabled = true
+  transferState.textContent = 'Cancelling…'
+  window.api.cancelBoardTransfer()
+}
+transferDialog.addEventListener('cancel', cancelTransfer)
+transferCancel.addEventListener('click', cancelTransfer)
+transferMute.addEventListener('click', () => setMicEnabled(false))
 
 // ── Utilities ─────────────────────────────────
 function generateId() {
@@ -844,6 +874,7 @@ function formatKeyCode(code) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (transferDialog.open) return
   // Don't trigger if an input/editable is focused or a modal is open
   const tag = document.activeElement?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return
@@ -946,6 +977,7 @@ globalHotkeysBtn.addEventListener('click', () => setGlobalHotkeysEnabled(!global
 shortcutGlobalBox.addEventListener('change', () => setGlobalHotkeysEnabled(shortcutGlobalBox.checked))
 
 window.api.onGlobalHotkey((shortcut) => {
+  if (transferDialog.open) return
   const tile = buildShortcutMap().get(shortcut)
   if (tile) playOrStopTile(tile)
 })
@@ -1172,6 +1204,7 @@ function showShortcutModal(tile) {
   }
 
   function onKey(e) {
+    if (transferDialog.open) return
     e.preventDefault()
     e.stopPropagation()
     if (e.code === 'Escape') { cleanup(); return }
@@ -1472,6 +1505,7 @@ async function setMicEnabled(enabled) {
 window.api.onMuteMic(() => setMicEnabled(false))
 
 function updateMicUI() {
+  transferMute.classList.toggle('hidden', !micSettings.enabled)
   const on = audioEngine.micActive()
   window.api.reportMicState(on, micSettings.enabled)
   micBtn.title = on ? 'Mute microphone passthrough' : micSettings.enabled ? 'Cancel microphone request' : 'Send microphone to Output'

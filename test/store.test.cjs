@@ -39,7 +39,7 @@ test('Store version reserves the fourth component and rejects invalid version fi
   }
 })
 
-test('Store archive has the explicit distribution marker and no standalone updater or dependencies', async t => {
+test('Store archive has the explicit distribution marker and only the ZIP runtime dependencies', async t => {
   const base = os.tmpdir()
   const temp = fs.mkdtempSync(path.join(base, 'ez-store-test-'))
   t.after(() => {
@@ -55,7 +55,12 @@ test('Store archive has the explicit distribution marker and no standalone updat
   assert.equal(info.dependencies, undefined)
   const names = asar.listPackage(archive).join('\n')
   assert.match(names, /main\.js/)
-  assert.doesNotMatch(names, /updat|node_modules|\.exe|\.sys|\.yml/i)
+  assert.doesNotMatch(names, /updat|\.exe|\.sys|\.yml/i)
+  const modules = asar.listPackage(archive).map(entry => entry.split(path.sep))
+    .filter(parts => parts[1] === 'node_modules' && parts.length === 3)
+    .map(parts => parts[2]).sort()
+  assert.deepEqual(modules, ['buffer-crc32', 'pend', 'yauzl', 'yazl'])
+  for (const name of modules) assert.ok(asar.extractFile(archive, path.join('node_modules', name, 'LICENSE')).length)
   const html = asar.extractFile(archive, path.join('renderer', 'index.html')).toString()
   assert.doesNotMatch(html, /https?:|onclick=/)
   assert.match(html, /Content-Security-Policy/)

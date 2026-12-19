@@ -4,7 +4,7 @@ This policy applies to the Microsoft Store edition of EZ Soundboard for Windows.
 
 ## Audio and your microphone
 
-EZ Soundboard plays files you choose. It reads their contents locally for playback and optional loudness measurement. Files stay where you put them. If you choose a cloud-synced folder or a mapped drive, Windows or the storage provider may transfer data to open or sync the files.
+EZ Soundboard plays files you choose. It reads their contents locally for playback and optional loudness measurement. Linked files stay where you put them. If you choose to copy files during import, the app makes separate copies in your profile. If you choose a cloud-synced folder or a mapped drive, Windows or the storage provider may transfer data to open or sync the files.
 
 The app lists Windows audio devices so you can choose Output, Monitor and a microphone. Mic starts off on a new board. When enabled, the app processes your voice in memory and sends it to Output with the clips. Monitor receives clips only. The app does not save a microphone recording.
 
@@ -17,6 +17,12 @@ If another app listens to your selected output through a virtual audio device, i
 The app saves your board, labels, file paths, shortcut assignments, device identifiers, audio preferences, loudness measurements and window preferences in your Windows user profile. It keeps a backup of the board and can retain damaged copies for recovery. Electron also maintains local browser storage and caches. Windows account and folder permissions protect these files. EZ Soundboard does not add separate encryption.
 
 When you enable global hotkeys, the app registers your chosen shortcuts with Windows. They may take priority while another program is active. The app does not record your general typing. Disable Global hotkeys or quit to release them. Audio setup reads the Windows communications volume setting to explain changes in playback volume.
+
+## Backup files
+
+Export creates a file at the location you choose. A JSON backup includes your board and full file paths, which can contain your Windows username. A portable ZIP contains your board and the original media, including complete video files and any embedded metadata. Backups are unencrypted. Review the contents and destination before sharing or saving to a synced folder.
+
+Import and migration save a copy of the previous board with its file links under Board history. Imported media copies remain in the profile so earlier boards can still find them. You can review a previous board under File → Restore Previous Board. Resetting or uninstalling the app may remove local copies and history. Export your own portable backup first. External backups stay where you saved them until you delete them.
 
 ## Data sharing and control
 

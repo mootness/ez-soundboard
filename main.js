@@ -40,12 +40,8 @@ const CONFIG_BACKUP_PATH = path.join(DATA_DIR, 'soundboard.backup.json')
 const APP_SETTINGS_PATH = path.join(DATA_DIR, 'app-settings.json')
 const ICON_PATH = path.join(__dirname, 'assets', 'icon.png')
 
-// File types Chromium can play the sound of — video files play their audio track.
-// Keep in sync with MEDIA_EXTS in renderer/app.js.
-const MEDIA_EXTS = [
-  'mp3', 'wav', 'ogg', 'oga', 'opus', 'flac', 'm4a', 'aac', 'weba', 'webm', 'mka',
-  'mp4', 'm4v', 'mov', 'mkv', 'ogv', '3gp'
-]
+const { MEDIA_EXTS, isMediaFile } = require('./board-backup')
+const { createBoardMenu } = require('./board-menu')
 
 let mainWindow
 let tray
@@ -206,6 +202,7 @@ function createWindow() {
   })
 
   const page = mainWindow.webContents
+  page.on('did-start-navigation', () => boardMenu.cancel())
   page.setWindowOpenHandler(() => ({ action: 'deny' }))
   page.on('will-navigate', event => event.preventDefault())
   const isBoard = contents => contents === page && contents.getURL() === boardURL
@@ -427,9 +424,22 @@ ipcMain.handle('dialog:openFile', async () => {
   }
 })
 
-ipcMain.handle('config:read', () => readConfig())
+// Use the latest board, including any pending auto-level measurements, for
+// exports and the independent pre-import snapshot. Ignore late saves from the
+// old renderer between the atomic replacement and the new page's first read.
+let currentBoard = null
+let replacingBoard = false
+ipcMain.handle('config:read', () => {
+  currentBoard = readConfig()
+  replacingBoard = false
+  return currentBoard
+})
 
-ipcMain.handle('config:write', (_, config) => writeConfig(config))
+ipcMain.handle('config:write', (_, config) => {
+  if (replacingBoard) return false
+  currentBoard = config
+  return writeConfig(config)
+})
 
 // Handed over once: shown in the status bar in place of the usual "Ready" message
 ipcMain.handle('config:startupNotice', () => {
@@ -453,12 +463,6 @@ if (updater) {
 }
 
 // ── Auto-level support: the renderer measures a clip's loudness from its file bytes ──
-function isMediaFile(filePath) {
-  return typeof filePath === 'string' && path.isAbsolute(filePath) &&
-    (process.platform !== 'win32' || /^[a-z]:[\\/][^:\0]+$/i.test(filePath)) &&
-    MEDIA_EXTS.includes(path.extname(filePath).slice(1).toLowerCase())
-}
-
 // Size and modified time, so a changed file is measured again; null if missing
 ipcMain.handle('media:stat', async (_, filePath) => {
   if (!isMediaFile(filePath)) return null
@@ -537,10 +541,15 @@ let hotkeyStatus = { enabled: false, working: [], failed: [] }
 // Global hotkeys — tile shortcuts registered system-wide so they work while another app
 // (e.g. a game) is focused. Returns the shortcuts that couldn't be registered, usually
 // because another app already owns that key combo.
-ipcMain.handle('hotkeys:set', (_, hotkeys, enabled) => {
+function releaseHotkeys() {
   globalShortcut.unregisterAll()
   for (const { pending } of hotkeyTimings.values()) clearTimeout(pending)
   hotkeyTimings.clear()
+}
+
+ipcMain.handle('hotkeys:set', (_, hotkeys, enabled) => {
+  releaseHotkeys()
+  if (replacingBoard) return []
   const failed = []
   hotkeyStatus = { enabled: !!enabled, working: [], failed: [] }
   if (!enabled) return failed
@@ -579,8 +588,26 @@ function hotkeyDiagnostics() {
   ]
 }
 
+const boardMenu = createBoardMenu({
+  getWindow: () => mainWindow, getBoard: () => currentBoard,
+  dataDir: DATA_DIR, appData: app.getPath('appData'),
+  onImported: ({ pages, tiles, missing }) => {
+    replacingBoard = true
+    currentBoard = null
+    releaseHotkeys()
+    startupNotice = `Imported ${pages} pages and ${tiles} tiles. ` +
+      (missing.length ? `${missing.length} media files need relinking. ` : '') +
+      'Mic and global hotkeys are off. Check Audio setup.'
+    mainWindow.webContents.reload()
+  }
+})
+ipcMain.on('board:cancel', event => {
+  if (event.sender === mainWindow?.webContents) boardMenu.cancel()
+})
+
 function createAppMenu() {
   const menu = Menu.buildFromTemplate([
+    boardMenu.menu,
     {
       label: 'Edit',
       submenu: [
@@ -676,6 +703,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  boardMenu.cancel()
   app.isQuitting = true
 })
 

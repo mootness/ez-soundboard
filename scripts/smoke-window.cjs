@@ -82,6 +82,7 @@ app.on('browser-window-created', (_, window) => {
       assert.deepEqual(await run('[getPage().name, getTileBySlot(5).label, masterVolume, globalHotkeys, micSettings.enabled]'),
         ['Favourites', 'Clap', 1.6, false, false])
       console.log('PASS  A fresh Electron process reopened the previous board and respected mute')
+      await require('./check-backups.cjs').checkBackups({ temp, profile, page, run, tone })
       fs.writeFileSync(path.join(temp, mode + '-passed'), '')
       app.quit()
       return

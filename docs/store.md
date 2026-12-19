@@ -21,13 +21,14 @@ npm run build:store:preview
 - **Optional route test** uses `npm run test:cable` on a Windows PC with VB-CABLE and another output. It selects real devices in a muted disposable profile without requesting microphone capture or playing a clip. See the [release checks](release-checks.md) for the coverage limits.
 - **Preview MSIX** appears in `dist/store` with `PREVIEW` in the filename. Its identity is artificial. Use it only for build inspection. Never install, submit or share it as the release.
 
-For interactive testing, quit the standalone app from the tray so it releases its shortcuts. Run `npm run start:store`. The preview uses `%APPDATA%\EZ Soundboard Store Preview`. The installed Store app uses a separate `EZ Soundboard Store` profile, which Windows may redirect into the package's per-user storage. Each starts with a blank board. Keep a backup of the standalone board and leave its original files in place. There is no automatic migration. The regular `npm start` uses the standalone data folder.
+For interactive testing, quit the standalone app from the tray so it releases its shortcuts. Run `npm run start:store`. The preview uses `%APPDATA%\EZ Soundboard Store Preview`. The installed Store app uses a separate `EZ Soundboard Store` profile, which Windows may redirect into the package's per-user storage. Each starts with a blank board. Use [File → Migrate from v1.3.4](backups.md) when ready to bring over an existing board. Keep a portable ZIP outside the profile. The regular `npm start` uses the standalone data folder.
 
 ## Check the audio before submission
 
 | Test | Expected result |
 | --- | --- |
 | No cable, Mic off | Add a local WAV or MP3. Click its tile, stop it, change volume and try Test sound. Default playback works. |
+| Backups and migration | Try migrating a copy of a standalone board. Export JSON and ZIP, move a test source file, import the ZIP, verify playback and restore the previous board. Check the global and mic switches before use. |
 | Global shortcuts | Bind an unused combination and enable Global hotkeys. Try it with another app focused, in the tray and in the target game. Test a conflict and confirm a clear warning. Quit and confirm the key is released. |
 | Optional VB-CABLE | Set Output to CABLE Input (sometimes Speakers (VB-Audio Virtual Cable)), Monitor to headphones, Discord input to CABLE Output and Discord playback to headphones. In a private test call check clips, a physical mic, both together and Monitor volume. Monitor should carry clips only. |
 | Mic control | Verify Windows denial, mute during startup, tray mute and quit. Stop All leaves the mic unchanged. Switching Output stops capture. Re-enable only after confirming the destination. |
@@ -61,6 +62,6 @@ The MSIX under `dist/store` with no preview suffix is the submission candidate. 
 
 ## How updates stay separate
 
-The SDK build stages the pinned x64 Electron runtime, the branded executable, derived logos, [the manifest](../store/AppxManifest.xml) and an allowlisted [application archive](../scripts/store-app.cjs). It omits the GitHub updater module, updater UI script, dependency tree, installer and driver files. Store mode suppresses external update actions and donation links.
+The SDK build stages the pinned x64 Electron runtime, the branded executable, derived logos, [the manifest](../store/AppxManifest.xml) and an allowlisted [application archive](../scripts/store-app.cjs). The only packaged runtime modules are the four ZIP libraries and their licenses. The GitHub updater, installer and driver files are excluded. Store mode suppresses external update actions and donation links.
 
 Increment `storeVersion` in `package.json` for each new submission and keep the [fourth version component at zero](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/package-version-numbering?pivots=store-installer-msix). The build appends it automatically. Retain the same identity and private audience for updates. Leave the GitHub release, NSIS publishing script, updater feed and tags alone.

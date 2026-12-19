@@ -118,6 +118,16 @@
     <button class="context-item context-danger" id="ctxDelete">&#128465; Delete tile</button>
   </div>
 
+  <dialog id="transferDialog" class="modal" aria-labelledby="transferTitle">
+    <h3 id="transferTitle">Soundboard backup</h3>
+    <p id="transferState" role="status"></p>
+    <progress id="transferProgress" aria-label="Media files"></progress>
+    <div class="modal-actions">
+      <button id="transferMute" class="btn btn-danger hidden">Mute Mic</button>
+      <button id="transferCancel" class="btn btn-secondary">Cancel</button>
+    </div>
+  </dialog>
+
   <!-- Rename modal -->
   <div id="renameModal" class="modal-overlay hidden">
     <div class="modal">

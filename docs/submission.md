@@ -8,6 +8,8 @@ Play your own audio clips from a custom tile grid. Local playback and hotkeys wo
 
 Add files or import a folder. Organize clips across pages, assign colors and keyboard shortcuts, and adjust individual volumes. Switch on global hotkeys to trigger clips while another app is focused. Some games and key combinations may prevent a shortcut from registering or firing.
 
+Back up a board with file links or include its media in a portable ZIP. Import a saved board or bring over an existing EZ Soundboard configuration. You can restore a previous board after import.
+
 Use Monitor to hear clips on headphones. If you enable Mic, your voice is mixed into Output only. Mic and shortcuts can keep working in the system tray. Right-click the tray icon to mute, stop clips or quit.
 
 ## Restricted capability explanation
@@ -25,6 +27,7 @@ No app sign-in, subscription, third-party chat service or virtual cable is requi
 3. Right-click a tile and assign an unused key combination. Enable Global hotkeys, focus another app and try the shortcut. Disable the option to release it. A conflict may require a different combination.
 4. With headphones and a physical mic, open Audio setup, select the devices, enable microphone mixing briefly and verify the meter. Minimize to the tray, right-click the app icon and mute. Quit from the tray to end the process.
 5. Optional routing works with audio endpoints already provided by Windows. With an existing VB-CABLE setup, Output can be CABLE Input or Speakers (VB-Audio Virtual Cable) and a separate chat app can use CABLE Output as its recording input. A virtual cable is optional for local operation. The app never downloads, installs or updates driver software.
+6. Under File, choose Export Soundboard and Include Files (ZIP). Save to Documents, then import that ZIP with Import Soundboard. Verify the tile still plays. Restore Previous Board opens the pre-import snapshot. Testing these controls requires no existing installation.
 
 The Store handles updates. The Store package has no standalone updater, external installer, background service or login requirement.
 

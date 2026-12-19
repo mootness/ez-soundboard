@@ -10,6 +10,8 @@ const updates = process.argv.includes('--ez-store') ? {} : {
 
 contextBridge.exposeInMainWorld('api', {
   ...updates,
+  onBoardProgress: cb => ipcRenderer.on('board:progress', (_, label, index, total) => cb(label, index, total)),
+  cancelBoardTransfer: () => ipcRenderer.send('board:cancel'),
   getPathForFile: (file) => webUtils.getPathForFile(file),
   selectFolder: () => ipcRenderer.invoke('dialog:openFolder'),
   selectFile: () => ipcRenderer.invoke('dialog:openFile'),

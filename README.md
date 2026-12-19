@@ -83,6 +83,12 @@ The separate standalone path uses `npm start`, `npm run build` and `npm run buil
 
 ---
 
+## Back up or migrate your board
+
+Use **File → Migrate from v1.3.4** to open the standalone board. Keep its links or copy the clips into your new profile. **File → Export Soundboard** offers a self-contained ZIP with media or a smaller JSON with links. Use **File → Import Soundboard** to bring either format back. A previous board is saved before each replacement.
+
+See the [backup and migration guide](docs/backups.md) for recovery, missing files and moving to a new PC.
+
 ## User Data
 
 The app saves your board in `soundboard.json`.
@@ -92,7 +98,7 @@ The app saves your board in `soundboard.json`.
 - **Standalone app and `npm start`** use `%APPDATA%\ez-soundboard\`
 - **Portable build:** `EZSoundboard-data\` folder next to the exe
 
-Tiles reference the original media. Keep files in place on a local or mapped drive. Direct UNC paths are unsupported in this branch.
+Linked tiles reference the original media. Copied files are stored under `Imported audio` in the receiving profile. Keep a portable backup outside the profile. Direct UNC paths are unsupported in this branch.
 
 The last usable board is backed up as `soundboard.backup.json` at startup. If the main file is unreadable, the app sets it aside as `soundboard.damaged-<number>.json` and attempts recovery. After recovery Mic and global hotkeys are off until you enable them again. `app-settings.json` holds what closing the window does (**When Closing the Window**).
 

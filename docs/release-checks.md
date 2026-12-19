@@ -11,6 +11,7 @@
 | Playback and auto-level | The actual audio graph produced a signal and a finite loudness measurement for each of 17 generated samples. | Check real clips and longer files. An extension alone cannot guarantee a compatible codec. |
 | Keyboard control | Local shortcuts triggered playback. Windows registered and released a global combination. Invoking its callback played the assigned clip in the hidden window. | Press the combination in the intended game and verify one play per press, including after minimizing to the tray. |
 | Voice and monitoring | Simulated capture, tray mute, delayed microphone requests, missing outputs and separate monitor routing passed. A muted hardware check selected the real VB-CABLE playback endpoint and a separate Monitor. | Listen to clips, voice and both together in a private call. Check for echo, volume changes, clipping and the effect of device disconnection and sleep. |
+| Backup and migration | The archived app migrated a disposable v1.3.4 board, exported both formats, restored history and played a portable clip after its original was moved. Tests also exercised cancellation, duplicate names, missing media and corrupt ZIP data. | Check native file pickers and profile folder visibility in the installed package. |
 | Data recovery | A fresh process reopened the edited board. A syntactically valid file missing its pages recovered from backup with Mic and global shortcuts off. | Preserve a copy of the existing standalone board before moving any data. |
 | Packaging | Windows SDK built an x64 MSIX preview. Inspection confirmed that its app files match the source, with no driver, GitHub updater modules or test scripts in the application archive. | Build with the reserved identity. Run the [Windows App Certification Kit checks](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist) on a test installation. Check install, update and uninstall through the private Store release. |
 
@@ -24,7 +25,7 @@
 
 ## Deliberate edition differences
 
-The Store edition starts with its own board, settings and device choices. There is no automatic transfer from the standalone installation. It uses Microsoft Store updates and omits GitHub installation actions and donation links. The portable build remains separate. Audio setup offers **Use VB-CABLE** when detected, with no driver download. File paths on Windows need a drive letter. Direct UNC paths are unsupported.
+The Store edition starts with its own board, settings and device choices. Migration from the standalone installation is available under [File → Migrate from v1.3.4](backups.md). It uses Microsoft Store updates and omits GitHub installation actions and donation links. The portable build remains separate. Audio setup offers **Use VB-CABLE** when detected, with no driver download. File paths on Windows need a drive letter. Direct UNC paths are unsupported.
 
 ## Reproduce the checks
 
