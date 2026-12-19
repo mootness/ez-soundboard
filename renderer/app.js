@@ -640,7 +640,7 @@ function mediaDuration(file) {
     el.preload = 'metadata'
     el.addEventListener('loadedmetadata', () => done(el.duration), { once: true })
     el.addEventListener('error', () => done(NaN), { once: true })
-    el.src = file
+    el.src = clipURL(file)
   })
 }
 
@@ -913,7 +913,7 @@ function updateGlobalHotkeysBtn() {
 }
 
 // Global hotkeys are off by default, and the toolbar button is hidden in short windows, so they
-// can also be turned on from the shortcut dialog and the Discord setup panel
+// can also be turned on from the shortcut dialog and the Audio setup panel
 function setGlobalHotkeysEnabled(on) {
   globalHotkeys = on
   config.settings.globalHotkeys = on
@@ -1421,7 +1421,7 @@ function micErrorMessage(e) {
       return 'Windows blocked the microphone — Settings → Privacy & security → Microphone → turn on "Let desktop apps access your microphone"'
     case 'NotFoundError':
     case 'OverconstrainedError':
-      return "That microphone isn't connected — pick another in Discord setup"
+      return "That microphone isn't connected — pick another in Audio setup"
     case 'NotReadableError':
     case 'AbortError':
       return 'The microphone is busy or unavailable — another app may be using it'
@@ -1513,43 +1513,31 @@ micVolumeSlider.addEventListener('input', () => {
   saveMicSettings()
 })
 
-// ── Discord Setup (the help window) ───────────
-// Live checks of everything between the soundboard and Discord that the app can see, plus the
-// mic, volume and Discord settings.
+// Audio setup reports only what this app can observe locally.
 let callDucking = 'unknown' // Windows' communications setting, read when the window opens
 
 function setupStatus() {
   const rows = []
-  const cable = audioDevices.outputs.find(d => CABLE_RE.test(d.label))
-  const labelOf = (id) => audioDevices.outputs.find(d => d.deviceId === id)?.label
-  const outputLabel = labelOf(selectedSinkId)
-  const outputIsCable = CABLE_RE.test(outputLabel || '')
-
-  if (!cable) {
-    rows.push({ state: 'bad', text: "VB-Cable isn't installed, so Discord can't hear the soundboard.",
-      action: { label: 'Get VB-Cable', run: () => window.api.openExternal('https://vb-audio.com/Cable/') } })
-  } else if (outputIsCable) {
-    rows.push({ state: 'ok', text: `Output goes to ${outputLabel}` })
+  const find = id => audioDevices.outputs.find(d => d.deviceId === id)
+  const output = find(selectedSinkId)
+  const monitor = find(monitorSinkId)
+  const missing = (selectedSinkId && !output) || (monitorSinkId && !monitor)
+  if (selectedSinkId && !output) {
+    rows.push({ state: 'bad', text: 'Output unavailable. Choose a connected device.' })
   } else {
-    rows.push({ state: 'warn', text: `Output is ${outputLabel || 'your default device'} — Discord won't hear clips.`,
-      action: { label: 'Use VB-Cable', run: () => {
-        audioOutputSelect.value = cable.deviceId
-        audioOutputSelect.dispatchEvent(new Event('change'))
-      } } })
+    rows.push({ state: 'ok', text: 'Clips go to ' + (output?.label || (output ? 'the selected Output' : 'your default playback device')) })
   }
-
-  if (!monitorSinkId) {
-    rows.push({ state: 'info', text: "Monitor is off — you won't hear clips yourself. Pick your headphones as the Monitor in the toolbar." })
-  } else if (monitorSinkId === selectedSinkId) {
-    rows.push({ state: 'warn', text: 'Monitor is the same device as the Output, so it does nothing.' })
-  } else {
-    rows.push({ state: 'ok', text: `You hear clips on ${labelOf(monitorSinkId) || 'your Monitor device'}` })
+  if (monitorSinkId && !monitor) {
+    rows.push({ state: 'warn', text: 'Monitor unavailable. Reconnect it or choose another device.' })
+  } else if (monitorSinkId && monitorSinkId === selectedSinkId) {
+    rows.push({ state: 'info', text: 'Output and Monitor match. Clips play once.' })
+  } else if (monitor) {
+    rows.push({ state: 'ok', text: 'Monitor plays clips only.' })
   }
-
   if (audioEngine.micActive()) {
-    rows.push({ state: 'ok', text: 'Your mic goes to Discord through the soundboard' })
-  } else if (outputIsCable) {
-    rows.push({ state: 'warn', text: 'Discord only hears clips, not your voice — turn on "Send my microphone" below.' })
+    rows.push({ state: 'ok', text: 'Mic is live on Output, including while in the tray.' })
+  } else if (micSettings.enabled) {
+    rows.push({ state: 'info', text: 'Waiting for microphone access…' })
   }
 
   const ducking = { mute: 'mutes other sounds', reduce80: 'turns other sounds down 80%', reduce50: 'turns other sounds down 50%' }[callDucking]
@@ -1568,17 +1556,16 @@ function setupStatus() {
       const keys = hotkeysFocusedOnly.map(formatShortcutKey).join(', ')
       rows.push({ state: 'warn', text: `${keys} only ${hotkeysFocusedOnly.length > 1 ? 'work' : 'works'} in this window: another app already uses ${hotkeysFocusedOnly.length > 1 ? 'them' : 'it'}, or the key can't be global. Pick a different combo.` })
     } else {
-      rows.push({ state: 'ok', text: 'Your shortcuts work in games and other apps' })
+      rows.push({ state: 'ok', text: 'Global shortcuts registered. Test them in your game before playing.' })
     }
   }
 
-  return { rows, needsAttention: !!cable && !outputIsCable }
+  return { rows, needsAttention: Boolean(missing || hotkeysFocusedOnly.length) }
 }
 
 function refreshSetup() {
   updateMonitorVolumeState()
   const { rows, needsAttention } = setupStatus()
-  // A dot on the help button when the cable is installed but not used
   helpBtn.classList.toggle('attention', needsAttention)
   const icons = { ok: '✓', warn: '!', bad: '✕', info: 'i' }
   setupChecks.innerHTML = ''
@@ -1626,7 +1613,11 @@ function syncSetupControls() {
   autoLevelBox.checked = autoLevel
 }
 
+// Reuse the same controls even when the toolbar is hidden in a short window.
+const deviceGroup = document.querySelector('.audio-device-group')
+const deviceToolbar = deviceGroup.parentElement
 async function openSetup() {
+  document.getElementById('setupDevices').appendChild(deviceGroup)
   syncSetupControls()
   refreshSetup()
   const wasHidden = helpModal.classList.contains('hidden')
@@ -1636,6 +1627,7 @@ async function openSetup() {
   refreshSetup()
 }
 function closeSetup() {
+  deviceToolbar.appendChild(deviceGroup)
   helpModal.classList.add('hidden')
 }
 
@@ -1720,99 +1712,10 @@ async function init() {
 
 init()
 
-// ── Updater UI ───────────────────────────────
-;(function initUpdaterUI() {
-  const updateBar = document.getElementById('updateBar')
-  const updateMessage = document.getElementById('updateMessage')
-  const updateActionBtn = document.getElementById('updateActionBtn')
-  const updateDismissBtn = document.getElementById('updateDismissBtn')
-  const RELEASES_URL = 'https://github.com/mootness/ez-soundboard/releases'
-  let hideTimer = null
-
-  // Shows a message in the update bar, with at most one action button; `hideAfter` (ms) is for
-  // messages that don't need the user to do anything
-  function show(message, { action, hideAfter } = {}) {
-    clearTimeout(hideTimer)
-    updateMessage.textContent = message
-    updateActionBtn.classList.toggle('hidden', !action)
-    if (action) {
-      updateActionBtn.textContent = action.label
-      updateActionBtn.onclick = action.run
-    }
-    updateBar.classList.remove('hidden')
-    if (hideAfter) hideTimer = setTimeout(() => updateBar.classList.add('hidden'), hideAfter)
-  }
-
-  // The way out when updating in the app isn't possible on this PC
-  const downloadManually = {
-    label: 'Download manually',
-    run: () => window.api.openExternal(`${RELEASES_URL}/latest`)
-  }
-  // With Smart App Control on, a manual download is blocked just the same, so explain instead
-  const smartAppControlHelp = {
-    label: 'What can I do?',
-    run: () => window.api.openExternal('https://github.com/mootness/ez-soundboard#troubleshooting-updates')
-  }
-  // Errors from the network layer can run to many lines of headers
-  const brief = (text) => String(text).split('\n')[0].slice(0, 140)
-
-  window.api.onUpdaterStatus((data) => {
-    switch (data.status) {
-      case 'checking':
-        show('Checking for updates…')
-        break
-      case 'available':
-        show(`Update available: v${data.version}`, {
-          action: {
-            label: 'Update now',
-            run: () => {
-              show('Downloading update…')
-              window.api.updaterDownload()
-            }
-          }
-        })
-        break
-      case 'not-available':
-        show('You\'re on the latest version.', { hideAfter: 4000 })
-        break
-      case 'downloading':
-        show(`Downloading update… ${data.percent}%`)
-        break
-      case 'downloaded':
-        // Only after a slow download; a quick one goes straight to 'installing'
-        show(`v${data.version} is ready — restart to install it.`, {
-          action: { label: 'Restart', run: () => window.api.updaterInstall() }
-        })
-        break
-      case 'installing':
-        show(`Installing v${data.version} — the app will close and reopen in a few seconds…`)
-        break
-      case 'updated':
-        show(`Updated to v${data.version}.`, {
-          action: { label: 'What\'s new', run: () => window.api.openExternal(`${RELEASES_URL}/tag/v${data.version}`) },
-          hideAfter: 15000
-        })
-        break
-      case 'install-failed':
-        if (data.smartAppControl) {
-          show(`Windows Smart App Control blocked the v${data.version} update — it only lets code-signed apps install.`, { action: smartAppControlHelp })
-        } else {
-          show(data.reason
-            ? `Couldn't start the v${data.version} installer — Windows or your antivirus blocked it (${brief(data.reason)}).`
-            : `The update to v${data.version} didn't install.`, { action: downloadManually })
-        }
-        break
-      case 'download-failed':
-        show(`Couldn't download the update: ${brief(data.message)}`, { action: downloadManually })
-        break
-      case 'error':
-        show(`Update error: ${brief(data.message)}`, { hideAfter: 6000 })
-        break
-    }
-  })
-
-  updateDismissBtn.addEventListener('click', () => {
-    clearTimeout(hideTimer)
-    updateBar.classList.add('hidden')
-  })
-})()
+if (window.api.onUpdaterStatus) {
+  const updates = document.createElement('script')
+  updates.src = 'updates.js'
+  document.body.appendChild(updates)
+} else {
+  document.getElementById('updateBar').remove()
+}

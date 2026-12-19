@@ -9,6 +9,7 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:smoke": "node scripts/smoke.cjs",
     "start": "electron .",
     "build": "electron-builder --win",
     "build:portable": "electron-builder --win portable",
@@ -18,8 +19,10 @@
     "electron-updater": "^6.3.0"
   },
   "devDependencies": {
+    "@electron/asar": "3.4.1",
     "electron": "45.8.2",
     "electron-builder": "^25.0.0",
+    "pngjs": "7.0.0",
     "resedit": "^1.7.2"
   },
   "build": {

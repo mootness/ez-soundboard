@@ -1,13 +1,31 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, clipboard, screen, powerMonitor } = require('electron')
+const { app, net, protocol, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, clipboard, screen, powerMonitor } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const { spawn, execFile } = require('child_process')
-const { initUpdater, checkForUpdates, diagnosticInfo } = require('./updater')
+const { pathToFileURL } = require('node:url')
+
+// Store builds carry this marker even before Windows installs the package.
+// Keep the GitHub updater and its dependencies entirely out of the MSIX.
+const isStore = process.windowsStore === true || require('./package.json').distribution === 'store'
+const updater = isStore ? null : require('./updater')
+const smokeTest = !app.isPackaged && process.env.EZ_SMOKE_TEST === '1'
+if (isStore) {
+  const profile = path.join(app.getPath('appData'), 'EZ Soundboard Store')
+  fs.mkdirSync(profile, { recursive: true })
+  app.setPath('userData', profile)
+  app.setPath('sessionData', profile)
+}
+
+const boardURL = 'ezboard://app/index.html'
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'ezboard',
+  privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
+}])
 
 // When running as a portable exe (built with electron-builder portable target),
 // PORTABLE_EXECUTABLE_DIR is set to the directory containing the exe.
 // Store data next to the exe so the app is truly self-contained.
-const DATA_DIR = process.env.PORTABLE_EXECUTABLE_DIR
+const DATA_DIR = !isStore && process.env.PORTABLE_EXECUTABLE_DIR
   ? path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'EZSoundboard-data')
   : app.getPath('userData')
 
@@ -131,8 +149,25 @@ function writeConfig(config) {
   }
 }
 
+// Keep streamed clips and the board on one origin so Web Audio can read the
+// media with Chromium's normal origin checks. Never serve arbitrary app files.
+function serveBoard(request) {
+  const url = new URL(request.url)
+  if (url.host !== 'app' || request.method !== 'GET') return new Response(null, { status: 403 })
+  const assets = ['/index.html', '/styles.css', '/audio.js', '/app.js']
+  if (!isStore) assets.push('/updates.js')
+  if (assets.includes(url.pathname)) {
+    return net.fetch(pathToFileURL(path.join(__dirname, 'renderer', url.pathname.slice(1))).href)
+  }
+  const file = url.searchParams.get('file')
+  if (url.pathname !== '/clip' || !isMediaFile(file)) return new Response(null, { status: 404 })
+  const range = request.headers.get('range')
+  return net.fetch(pathToFileURL(file).href, { headers: range ? { Range: range } : {} })
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
+    show: !smokeTest,
     width: 1000,
     height: 720,
     // Small enough to fit Windows snap zones (halves, corners, thirds) even on a scaled
@@ -145,12 +180,24 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      webSecurity: false
+      sandbox: true,
+      additionalArguments: isStore ? ['--ez-store'] : []
     },
     icon: path.join(__dirname, 'assets', 'icon.png')
   })
 
-  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'))
+  const page = mainWindow.webContents
+  page.setWindowOpenHandler(() => ({ action: 'deny' }))
+  page.on('will-navigate', event => event.preventDefault())
+  const isBoard = contents => contents === page && contents.getURL() === boardURL
+  page.session.setPermissionCheckHandler((contents, permission, origin, details) =>
+    isBoard(contents) && (permission === 'speaker-selection' ||
+      (permission === 'media' && details.mediaType === 'audio')))
+  page.session.setPermissionRequestHandler((contents, permission, respond, details) => {
+    const audioOnly = permission === 'media' && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
+    respond(isBoard(contents) && details.isMainFrame && (audioOnly || permission === 'speaker-selection'))
+  })
+  mainWindow.loadURL(boardURL)
 
   // Closing the window asks whether to keep the app running in the tray (hotkeys and the mic
   // going to Discord carry on) or to quit, unless the user picked one for good
@@ -207,7 +254,7 @@ async function askOnClose() {
       icon: appIcon(32),
       title: 'EZ Soundboard',
       message: 'Minimize to the tray, or quit EZ Soundboard?',
-      detail: 'In the tray, global hotkeys and your mic keep working, so Discord still hears you. Open it again from its icon by the clock.',
+      detail: 'Global hotkeys stay active in the tray. If Mic is on, your voice keeps going to Output. Right-click the tray icon to mute or quit.',
       buttons: ['&Minimize to Tray', '&Quit', 'Cancel'],
       defaultId: 0,
       cancelId: 2,
@@ -314,7 +361,7 @@ function showTrayHint() {
   saveAppSettings()
   tray.displayBalloon({
     title: 'EZ Soundboard is still running',
-    content: "Global hotkeys and your mic keep working. Click its icon by the clock to open it again (look under ^ if you can't see it), or right-click the icon to quit.",
+    content: "Hotkeys stay active. If Mic is on, it keeps sending audio. Right-click the tray icon to mute or quit.",
     icon: appIcon(32),
     noSound: true
   })
@@ -368,17 +415,25 @@ ipcMain.handle('config:startupNotice', () => {
 })
 
 ipcMain.handle('shell:showInFolder', (_, filePath) => {
-  if (filePath && fs.existsSync(filePath)) {
+  if (isMediaFile(filePath) && fs.existsSync(filePath)) {
     shell.showItemInFolder(filePath)
   }
 })
 
-ipcMain.handle('shell:openExternal', (_, url) => {
-  shell.openExternal(url)
-})
+if (updater) {
+  ipcMain.handle('shell:openExternal', (_, url) => {
+    if (typeof url === 'string' && /^https:\/\/github\.com\/mootness\/ez-soundboard(?:#troubleshooting-updates|\/releases\/(?:latest|tag\/v[\w.+-]+))$/.test(url)) {
+      return shell.openExternal(url)
+    }
+  })
+}
 
 // ── Auto-level support: the renderer measures a clip's loudness from its file bytes ──
-const isMediaFile = (filePath) => typeof filePath === 'string' && MEDIA_EXTS.includes(path.extname(filePath).slice(1).toLowerCase())
+function isMediaFile(filePath) {
+  return typeof filePath === 'string' && path.isAbsolute(filePath) &&
+    (process.platform !== 'win32' || /^[a-z]:[\\/][^:\0]+$/i.test(filePath)) &&
+    MEDIA_EXTS.includes(path.extname(filePath).slice(1).toLowerCase())
+}
 
 // Size and modified time, so a changed file is measured again; null if missing
 ipcMain.handle('media:stat', async (_, filePath) => {
@@ -537,27 +592,26 @@ function createAppMenu() {
     {
       label: 'Help',
       submenu: [
-        {
-          label: 'Check for Updates…',
-          click: () => checkForUpdates()
-        },
+        ...(updater ? [{ label: 'Check for Updates…', click: () => updater.checkForUpdates() }] : []),
         {
           // For support: the user pastes this wherever they're asking for help
           label: 'Copy Diagnostic Info',
           click: () => {
-            clipboard.writeText(diagnosticInfo(hotkeyDiagnostics()))
+            const hotkeys = hotkeyDiagnostics()
+            clipboard.writeText(updater ? updater.diagnosticInfo(hotkeys) :
+              [`EZ Soundboard ${app.getVersion()} (Microsoft Store)`, ...hotkeys].join('\n'))
             mainWindow?.webContents.send('show-info', 'Diagnostic info copied — paste it into your message')
           }
         },
         { type: 'separator' },
         {
-          label: 'Discord & Audio Setup',
+          label: 'Audio Setup',
           click: () => mainWindow?.webContents.send('open-help-modal')
         },
-        {
+        ...(updater ? [{
           label: 'Support on Ko-fi',
           click: () => shell.openExternal('https://ko-fi.com/mootness')
-        }
+        }] : [])
       ]
     }
   ])
@@ -579,10 +633,11 @@ if (app.isPackaged && !app.requestSingleInstanceLock()) {
     readAppSettings()
     readRunningAsAdmin()
     powerMonitor.on('resume', () => sendToWindow('system:resume'))
+    protocol.handle('ezboard', serveBoard)
     createWindow()
-    createTray()
+    if (!smokeTest) createTray()
     createAppMenu()
-    initUpdater(mainWindow)
+    updater?.initUpdater(mainWindow)
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

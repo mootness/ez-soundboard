@@ -1,0 +1,28 @@
+// Run the same app archive we put in the MSIX, using a throwaway profile.
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const { archiveApp } = require('./store-app.cjs')
+
+async function run() {
+  const dist = path.resolve(__dirname, '../dist')
+  fs.mkdirSync(dist, { recursive: true })
+  const temp = fs.mkdtempSync(path.join(dist, 'smoke-'))
+  const archive = path.join(temp, 'app.asar')
+  await archiveApp(temp, archive)
+  const result = spawnSync(require('electron'), [path.join(__dirname, 'smoke-window.cjs'), temp], {
+    stdio: 'inherit', windowsHide: true, timeout: 45000
+  })
+  if (result.error) throw result.error
+  if (result.status !== 0 || !fs.existsSync(path.join(temp, 'passed'))) {
+    throw new Error('Electron smoke test failed')
+  }
+  if (path.dirname(temp) === dist && path.basename(temp).startsWith('smoke-')) {
+    fs.rmSync(temp, { recursive: true, maxRetries: 5, retryDelay: 300 })
+  }
+}
+
+run().catch(error => {
+  console.error(error)
+  process.exitCode = 1
+})

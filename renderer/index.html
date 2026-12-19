@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
   <title>EZ Soundboard</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -14,12 +15,12 @@
       <span class="app-title">&#127932; EZ Soundboard</span>
     </div>
     <div class="header-center">
-      <div class="master-volume" title="Volume of every clip — what Discord hears and what you hear">
+      <div class="master-volume" title="Clip volume on Output and Monitor">
         <label for="masterVolume">Master</label>
         <input type="range" id="masterVolume" min="0" max="200" value="100" />
         <span id="masterVolumeValue">100%</span>
       </div>
-      <div class="master-volume" id="monitorVolumeGroup" title="How loud clips are in your Monitor (your headphones) — Discord isn't affected">
+      <div class="master-volume" id="monitorVolumeGroup" title="Clip volume on Monitor only">
         <label for="monitorVolume">Monitor</label>
         <input type="range" id="monitorVolume" min="0" max="200" value="100" />
         <span id="monitorVolumeValue">100%</span>
@@ -29,13 +30,13 @@
       <button id="importFolderBtn" class="btn btn-secondary" title="Import all audio from a folder">
         &#128193;<span class="btn-text"> Import Folder</span>
       </button>
-      <button id="micBtn" class="btn btn-secondary" aria-pressed="false" title="Send your microphone to Discord through the soundboard (set it up in Discord setup)">
+      <button id="micBtn" class="btn btn-secondary" aria-pressed="false" title="Send your microphone to Output">
         &#127908;<span class="btn-text"> Mic</span>
       </button>
-      <button id="stopAllBtn" class="btn btn-danger" title="Stop all playing sounds">
+      <button id="stopAllBtn" class="btn btn-danger" title="Stop all playing clips. Use Mic to mute your microphone.">
         &#9632; Stop All
       </button>
-      <button id="helpBtn" class="btn btn-secondary btn-icon" title="Discord setup &amp; help">?</button>
+      <button id="helpBtn" class="btn btn-secondary btn-icon" title="Audio setup &amp; help">?</button>
     </div>
   </header>
 
@@ -58,13 +59,13 @@
       <div class="audio-device-group">
         <div class="audio-device-row">
           <span class="audio-device-label">&#128266; Output</span>
-          <select id="audioOutputSelect" class="audio-output-select" title="Primary output (e.g. virtual cable for Discord)">
+          <select id="audioOutputSelect" class="audio-output-select" title="Output for clips and optional microphone">
             <option value="">Default</option>
           </select>
         </div>
         <div class="audio-device-row">
           <span class="audio-device-label">&#127911; Monitor</span>
-          <select id="audioMonitorSelect" class="audio-output-select" title="Monitor output — hear clips on your own speakers while Discord gets the primary output">
+          <select id="audioMonitorSelect" class="audio-output-select" title="Optional second device for clips only">
             <option value="">Off</option>
           </select>
         </div>
@@ -147,20 +148,19 @@
     </div>
   </div>
 
-  <!-- Discord setup (also the help window): live checks, mic passthrough, volume, Discord settings -->
+  <!-- Audio setup -->
   <div id="helpModal" class="modal-overlay hidden">
     <div class="modal modal-wide setup-modal">
-      <h3>&#127911; Discord setup</h3>
-
-      <div class="help-section">
-        <p class="help-intro">Discord hears your <strong>microphone</strong>, not your speakers. A free <strong>virtual audio cable</strong> (VB-Cable) carries the soundboard into Discord as if it were a microphone — and EZ Soundboard can mix your real mic into it too.</p>
+      <h3>&#127911; Audio setup</h3>
+      <div class="help-section" id="setupDevices">
+        <p class="help-intro">For local playback, leave Output on Default and Monitor off. Choose a second device to hear a separate copy of the clips.</p>
       </div>
 
       <div class="setup-checks" id="setupChecks"><!-- Rendered by JS --></div>
 
       <div class="help-section setup-section">
         <div class="help-step-title">&#127908; Your voice</div>
-        <label class="setup-toggle"><input type="checkbox" id="micEnabled" /> Send my microphone to Discord through the soundboard</label>
+        <label class="setup-toggle"><input type="checkbox" id="micEnabled" /> Mix my microphone into Output</label>
         <div class="setup-row">
           <span class="setup-label">Microphone</span>
           <select id="micDevice" class="audio-output-select setup-control"></select>
@@ -175,7 +175,7 @@
           <span class="setup-label">Mic level</span>
           <div class="meter setup-control"><div class="meter-fill" id="micMeter"></div></div>
         </div>
-        <p class="setup-note">When you close the window, pick <strong>Minimize to Tray</strong> so EZ Soundboard keeps running and Discord still hears you. If you quit it, Discord won't hear your mic. Use headphones for the Monitor so your mic doesn't pick up the clips.</p>
+        <p class="setup-note">Use headphones to avoid feedback. Mic can resume on startup with a saved Output. It stays live in the tray. Click Mic or right-click the tray icon to mute. Stop All stops clips only.</p>
       </div>
 
       <div class="help-section setup-section">
@@ -183,28 +183,16 @@
         <label class="setup-toggle"><input type="checkbox" id="autoLevel" checked /> Even out clip volumes (auto-level)</label>
         <p class="setup-note">Each clip is measured once and played at the same loudness. Tile and master volumes go up to 200% on top of that, and a limiter stops loud settings from distorting.</p>
         <div class="setup-row">
-          <span class="setup-label">Sent to Discord</span>
+          <span class="setup-label">Output level</span>
           <div class="meter setup-control"><div class="meter-fill" id="outMeter"></div></div>
-          <button id="testToneBtn" class="btn btn-secondary btn-sm" title="Plays a short chime to your Output and Monitor — Discord hears it too">Test sound</button>
+          <button id="testToneBtn" class="btn btn-secondary btn-sm" title="Play a short chime on Output and Monitor">Test sound</button>
         </div>
       </div>
 
       <div class="help-section setup-section">
-        <div class="help-step-title">&#128172; In Discord: Settings → Voice &amp; Video</div>
-        <ol class="setup-steps">
-          <li><strong>Input Device:</strong> the VB-Cable one, "CABLE Output (VB-Audio Virtual Cable)"</li>
-          <li><strong>Noise Suppression:</strong> None. Discord's treats sound effects as noise and turns them down.</li>
-          <li><strong>Echo Cancellation</strong> and <strong>Automatic Gain Control:</strong> off</li>
-          <li><strong>Input Sensitivity:</strong> turn off "Automatically determine" and drag the slider to the far left</li>
-        </ol>
-        <p class="setup-note">With "Send my microphone" on, the soundboard cleans up your mic itself, so turning these off doesn't let background noise through.</p>
-      </div>
-
-      <div class="help-section" style="text-align:center;padding-top:10px;border-top:1px solid rgba(0,0,0,0.1);margin-top:4px;">
-        <p style="margin-bottom:8px;font-size:12px;color:#888;">Enjoying EZ Soundboard? Support development:</p>
-        <a href="#" onclick="window.api.openExternal('https://ko-fi.com/mootness');return false;">
-          <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" style="height:36px;" />
-        </a>
+        <div class="help-step-title">Optional voice chat routing</div>
+        <p>If you already have a virtual audio device, select its playback side as Output and its recording side as your chat app’s microphone. Choose headphones for Monitor and chat playback.</p>
+        <p class="setup-note">With VB-CABLE, choose <strong>CABLE Input</strong> here and <strong>CABLE Output</strong> as the input in Discord. For your voice, select a physical microphone above and enable mixing. Check the mix with a private mic test before joining a call.</p>
       </div>
 
       <div class="modal-actions">

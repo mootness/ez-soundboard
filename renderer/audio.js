@@ -5,6 +5,11 @@
    meters and a test tone. Loaded before app.js, which uses `audioEngine`.
 ═══════════════════════════════════════════════ */
 
+// Encode the entire path, including #, % and Unicode, as a single query value.
+function clipURL(file) {
+  return '/clip?file=' + encodeURIComponent(file)
+}
+
 const audioEngine = (() => {
   // Auto-level brings every clip to this loudness before the tile and master volumes apply —
   // about the level of speech on streaming platforms and podcasts
@@ -145,7 +150,7 @@ const audioEngine = (() => {
     for (const name of ['main', 'monitor']) {
       const b = bus(name)
       if (!b) continue
-      const element = new Audio(file)
+      const element = new Audio(clipURL(file))
       const source = b.ctx.createMediaElementSource(element)
       const level = b.ctx.createGain()
       level.gain.value = gain
