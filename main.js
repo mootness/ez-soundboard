@@ -695,11 +695,13 @@ function createAppMenu() {
           label: 'Audio Setup',
           click: () => mainWindow?.webContents.send('open-help-modal')
         },
-        ...(isStore ? [{
+        {
           label: 'Privacy Policy',
-          click: () => shell.openExternal('https://github.com/mootness/ez-soundboard/blob/feature/microsoft-store/docs/privacy.md')
+          click: () => shell.openExternal(isStore
+            ? 'https://github.com/mootness/ez-soundboard/blob/feature/microsoft-store/docs/privacy.md'
+            : 'https://github.com/mootness/ez-soundboard/blob/v' + app.getVersion() + '/docs/privacy.md')
             .catch(() => sendToWindow('show-info', 'Could not open the privacy policy in your browser.'))
-        }] : []),
+        },
         ...(updater ? [{
           label: 'Support on Ko-fi',
           click: () => shell.openExternal('https://ko-fi.com/mootness')

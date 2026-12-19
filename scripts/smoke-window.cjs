@@ -4,14 +4,16 @@ const path = require('node:path')
 const { app, Menu, globalShortcut, shell } = require('electron')
 const temp = process.argv[2]
 const mode = process.argv[3]
-assert.ok(['--store-preview', '--store-archive', '--store-relaunch'].includes(mode))
+assert.ok(['--store-preview', '--store-archive', '--store-relaunch', '--github-archive', '--github-relaunch'].includes(mode))
 const preview = mode === '--store-preview'
-const profile = path.join(temp, preview ? 'EZ Soundboard Store Preview' : 'EZ Soundboard Store')
+const github = mode.startsWith('--github-')
+const profile = path.join(temp, github ? 'standalone' : preview ? 'EZ Soundboard Store Preview' : 'EZ Soundboard Store')
 assert.equal(path.dirname(temp), path.resolve(__dirname, '../dist'))
 assert.match(path.basename(temp), /^smoke-\w+$/)
 app.setPath('appData', temp)
-app.setPath('userData', temp)
-app.setPath('sessionData', temp)
+if (github) fs.mkdirSync(profile, { recursive: true })
+app.setPath('userData', github ? profile : temp)
+app.setPath('sessionData', github ? profile : temp)
 app.disableHardwareAcceleration()
 app.commandLine.appendSwitch('mute-audio')
 const cable = process.argv.includes('--cable')
@@ -65,32 +67,52 @@ app.on('browser-window-created', (_, window) => {
     assert.equal(prefs.contextIsolation, true)
     assert.equal(window.isVisible(), false)
     const help = Menu.getApplicationMenu().items.find(item => item.label === 'Help')
-    assert.deepEqual(help.submenu.items.filter(item => item.label).map(item => item.label),
-      ['Copy Diagnostic Info', 'Audio Setup', 'Privacy Policy'])
+    const expected = ['Copy Diagnostic Info', 'Audio Setup', 'Privacy Policy']
+    if (github) {
+      expected.unshift('Check for Updates…')
+      expected.push('Support on Ko-fi')
+    }
+    assert.deepEqual(help.submenu.items.filter(item => item.label).map(item => item.label), expected)
     const openExternal = shell.openExternal
     let policy
     try {
       shell.openExternal = async url => { policy = url }
       help.submenu.items.find(item => item.label === 'Privacy Policy').click()
-      assert.equal(policy, 'https://github.com/mootness/ez-soundboard/blob/feature/microsoft-store/docs/privacy.md')
+      const ref = github ? 'v' + app.getVersion() : 'feature/microsoft-store'
+      assert.equal(policy, 'https://github.com/mootness/ez-soundboard/blob/' + ref + '/docs/privacy.md')
     } finally {
       shell.openExternal = openExternal
     }
-    assert.equal(await run("typeof window.api.updaterCheck === 'undefined' && !document.getElementById('updateBar')"), true)
+    if (github) {
+      assert.equal(await run("typeof window.api.updaterCheck === 'function'"), true)
+      page.send('updater:status', { status: 'available', version: '1.4.1' })
+      assert.deepEqual(await run(`[document.getElementById('updateActionBtn').textContent,
+        document.getElementById('updateMessage').textContent]`), ['Update now', 'Update available: v1.4.1'])
+      await run("document.getElementById('updateDismissBtn').click()")
+      console.log('PASS  Packaged GitHub app displayed a simulated update offer')
+    } else {
+      assert.equal(await run("typeof window.api.updaterCheck === 'undefined' && !document.getElementById('updateBar')"), true)
+    }
     assert.equal(await run('isSecureContext && !!navigator.mediaDevices && typeof require === "undefined"'), true)
     await run(`(async () => {
       while (!document.querySelector('#tileGrid > *') || switchingRoute || startingUp)
         await new Promise(r => setTimeout(r, 50))
       await openSetup()
     })()`)
-    assert.equal(await run("!!document.querySelector('#setupDevices #audioOutputSelect') && !micSettings.enabled && !micRememberBox.checked"), true)
+    assert.equal(await run("!!document.querySelector('#setupDevices #audioOutputSelect') && !micSettings.enabled"), true)
+    assert.equal(await run('micRememberBox.checked'), mode === '--github-relaunch')
     await run('closeSetup()')
     assert.equal(await run("!!document.querySelector('.toolbar #audioOutputSelect')"), true)
-    console.log('PASS  Isolated profile, Store menu, sandbox, audio setup and default mic state')
-    if (mode === '--store-relaunch') {
+    console.log('PASS  Isolated profile, edition menu, sandbox, audio setup and mic state')
+    if (mode.endsWith('-relaunch')) {
       assert.deepEqual(await run('[getPage().name, getTileBySlot(5).label, masterVolume, globalHotkeys, micSettings.enabled]'),
         ['Favourites', 'Clap', 1.6, false, false])
       console.log('PASS  A fresh Electron process reopened the previous board and respected mute')
+      if (github) {
+        assert.ok(process.argv.includes('--updated'))
+        assert.equal(await run('micSettings.remember && !audioEngine.micActive()'), true)
+        console.log('PASS  GitHub update relaunch retained explicit mic opt-in and the separate muted state')
+      }
       await require('./check-backups.cjs').checkBackups({ temp, profile, page, run, tone })
       fs.writeFileSync(path.join(temp, mode + '-passed'), '')
       app.quit()
@@ -145,8 +167,12 @@ app.on('browser-window-created', (_, window) => {
     console.log('PASS  Windows global shortcut registered and released')
     await run('saveConfig()')
     assert.ok(fs.existsSync(path.join(profile, 'soundboard.json')))
-    assert.equal(fs.existsSync(path.join(profile, 'updater.log')), false)
+    assert.equal(fs.existsSync(path.join(profile, 'updater.log')), github)
     if (!formats) await require('./check-board.cjs').checkBoard({ page, run, profile, tone })
+    if (github) {
+      await run('micRememberBox.click(); saveConfig()')
+      assert.equal(await run('micSettings.remember && !micSettings.enabled'), true)
+    }
     fs.writeFileSync(path.join(temp, mode + '-passed'), '')
     app.quit()
   })

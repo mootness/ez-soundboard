@@ -1,6 +1,6 @@
 # EZ Soundboard privacy policy
 
-This policy applies to the Microsoft Store edition of EZ Soundboard for Windows.
+This policy covers the GitHub and Microsoft Store editions of EZ Soundboard 1.4.0 for Windows. They use different update channels and separate profiles.
 
 ## Audio and your microphone
 
@@ -30,12 +30,14 @@ Import and migration save a copy of the previous board with its file links under
 
 ## Data sharing and control
 
-The Store edition has no account, advertising, analytics service or GitHub update check. The app does not send your audio, board or diagnostics to its developer. Windows and Microsoft Store services, including installation, diagnostics and updates, operate under their own settings.
+Neither edition requires an account or uses advertising or analytics. The app does not send your audio, board or diagnostics to its developer. Windows and Microsoft Store services, including installation, diagnostics and updates, operate under their own settings. The Store edition has no GitHub update check.
+
+The installed GitHub edition contacts GitHub to check for updates at startup and when you use Help → Check for Updates. Choosing Update now downloads an installer. GitHub and its download providers receive standard connection information such as your IP address. The app keeps a local update log that can contain file paths, version numbers, errors and Windows Smart App Control status.
 
 Help → Privacy Policy opens this page on GitHub in your default browser. The app does not include board data in the link.
 
-Help → Copy Diagnostic Info places app version, hotkey status and administrator status on the Windows clipboard. Clipboard history or sync may retain that information. Review it before sharing.
+Help → Copy Diagnostic Info places app version, hotkey status and administrator status on the Windows clipboard. In the GitHub edition this also includes Windows and runtime versions, installation details and recent update logs. Clipboard history or sync may retain that information. Review it before sharing.
 
-You can review, change and remove tiles and shortcuts in the app. Removing a tile leaves the original file in place. To remove local settings and backups, quit from the tray, back up any board you wish to keep and use Reset if available in Windows Installed apps or uninstall the Store app. Check for any remaining EZ Soundboard Store profile files before disposing of the PC. Keep your original media and any separate backups under your own control.
+You can review, change and remove tiles and shortcuts in the app. Removing a tile leaves the original file in place. Export anything you want to keep before quitting from the tray. For the Store edition, use Reset if available in Windows Installed apps or uninstall and check for remaining profile files. The GitHub installer retains your profile on uninstall. Its usual folder is `%APPDATA%\ez-soundboard`. Removing the profile also removes local settings, logs, history and imported copies. Keep original media and external backups under your own control.
 
 For support or privacy questions, use the [EZ Soundboard issue tracker](https://github.com/mootness/ez-soundboard/issues). Issues are public. Leave out personal information, audio, local paths and private account details.

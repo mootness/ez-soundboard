@@ -1,4 +1,4 @@
-// Run the same app archive we put in the MSIX, using a throwaway profile.
+// Test the Store payload or the built GitHub app archive with a throwaway profile.
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
@@ -9,14 +9,20 @@ async function run() {
   fs.mkdirSync(dist, { recursive: true })
   const temp = fs.mkdtempSync(path.join(dist, 'smoke-'))
   const archive = path.join(temp, 'app.asar')
-  await archiveApp(temp, archive)
+  const github = process.argv.includes('--github')
+  if (github) {
+    const version = require('../package.json').version
+    fs.copyFileSync(path.join(dist, 'github-' + version, 'win-unpacked/resources/app.asar'), archive)
+  } else await archiveApp(temp, archive)
   const cable = process.argv.includes('--cable')
   const formats = process.argv.includes('--formats')
   if (formats) require('./check-media.cjs').generateClips(temp)
-  const modes = formats || cable ? ['--store-archive'] : ['--store-preview', '--store-archive', '--store-relaunch']
+  const modes = github ? ['--github-archive', '--github-relaunch'] :
+    formats || cable ? ['--store-archive'] : ['--store-preview', '--store-archive', '--store-relaunch']
   for (const mode of modes) {
     console.log('Testing ' + mode.slice(2))
     const args = [path.join(__dirname, 'smoke-window.cjs'), temp, mode]
+    if (mode === '--github-relaunch') args.push('--updated')
     if (cable) args.push('--cable')
     const result = spawnSync(require('electron'), args, {
       stdio: 'inherit', windowsHide: true, timeout: formats ? 110000 : 45000

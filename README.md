@@ -2,8 +2,8 @@
 
 Play local clips from a tile grid or a keyboard shortcut. You can send a second copy to headphones and mix your microphone into the main output.
 
-> **Microsoft Store development branch**
-> The [private release guide](docs/store.md) covers the separate Store preview, MSIX build, testing and Partner Center. The Store app is in development. The existing GitHub release has its own installer and update channel.
+> **Version 1.4.0 for Windows**
+> This GitHub release lets you try the new board, privacy controls and backups ahead of Microsoft Store submission. The [Store edition](docs/store.md) is still in development and uses a separate installation and profile.
 
 ![EZ Soundboard](assets/screenshot.jpg)
 
@@ -13,7 +13,7 @@ Play local clips from a tile grid or a keyboard shortcut. You can send a second 
 
 **[⬇ Download latest release](https://github.com/Mootness/ez-soundboard/releases/latest)**
 
-The standalone installer uses a per-user installation and checks GitHub for updates. Windows can block the unsigned installer. Keep Windows protections enabled. The Store edition uses Microsoft's update channel.
+The installed app checks GitHub when it starts. Click **Update now** when prompted, or use **Help → Check for Updates**. Updating in place keeps your existing board. No migration is required. Windows can block the unsigned installer. Keep Windows protections enabled. The Store edition uses Microsoft's update channel.
 
 ---
 
@@ -53,7 +53,7 @@ Open **?** or **Help → Audio Setup**. Leave Output on **Default** and Monitor 
 
 If VB-CABLE is already installed, click **Use VB-CABLE** or select **CABLE Input** (sometimes **Speakers (VB-Audio Virtual Cable)**) for Output and your headphones for Monitor. Select **CABLE Output** for input in Discord and your headphones for chat playback. Choose a physical microphone in the soundboard and turn on **Mix my microphone into Output** if you want to send your voice too. Check both levels in a private test call. EZ Soundboard does not install drivers.
 
-**In the Store edition, Mic starts off by default.** To let a live mic resume, select a specific Output and check **Audio Setup → Remember microphone state**. The same output must be available when you reopen the app. Mute before quitting to start muted. Turning off Remember prevents the next automatic start and leaves a live session running.
+**Mic starts off by default, including after upgrading from 1.3.x.** To let a live mic resume, select a specific Output and check **Audio Setup → Remember microphone state**. The same output must be available when you reopen the app. Mute before quitting to start muted. Turning off Remember prevents the next automatic start and leaves a live session running.
 
 **Mic can stay live in the tray.** Look for **Mic live** on the board, the destination in the status bar and a red dot on the tray icon. **Stop Clips** leaves your microphone on. Click Mic or right-click the tray icon to mute. Quit to release your global shortcuts and microphone.
 
@@ -73,7 +73,7 @@ Not supported: Apple Lossless (ALAC) `.m4a` files, and videos whose audio is AC3
 Use Node.js 22.12+ (Node 24 recommended). Start with the [Store guide](docs/store.md) to build the MSIX or run the Store preview.
 
 ```powershell
-git clone --branch feature/microsoft-store https://github.com/mootness/ez-soundboard.git
+git clone https://github.com/mootness/ez-soundboard.git
 cd ez-soundboard
 npm ci
 npm test
@@ -83,13 +83,15 @@ npm run start:store
 
 The separate standalone path uses `npm start`, `npm run build` and `npm run build:portable`. The standalone installer build uses electron-builder, with executable branding in `brand-exe.js`. Keep the GitHub publishing script separate from Store work.
 
+For the GitHub release check, build with `npm run build -- --x64 --publish never --config.directories.output=dist/github-1.4.0` and run `npm run test:github`. The test loads the built application archive with a disposable profile and a simulated update notification.
+
 ---
 
 ## Back up or migrate your board
 
-Use **File → Migrate from v1.3.4** to open the standalone board. Keep its links or copy the clips into your new profile. **File → Export Soundboard** offers a self-contained ZIP with media or a smaller JSON with links. Use **File → Import Soundboard** to bring either format back. A previous board is saved before each replacement.
+Your existing GitHub board opens automatically after updating. **File → Export Soundboard** offers a self-contained ZIP with media or a smaller JSON with links. Use **File → Import Soundboard** to bring either format back. A previous board is saved before each replacement. When moving to a separate Store installation, use **File → Migrate from v1.3.4** to select your standalone board or import your ZIP.
 
-**Neither backup is encrypted.** JSON can reveal your Windows username in file paths. ZIP includes entire media files, including video and metadata. The Store app explains both choices before saving. See **Help → Privacy Policy** or the [backup and migration guide](docs/backups.md).
+**Neither backup is encrypted.** JSON can reveal your Windows username in file paths. ZIP includes entire media files, including video and metadata. The app explains both choices before saving. See **Help → Privacy Policy** or the [backup and migration guide](docs/backups.md).
 
 ## User Data
 
