@@ -53,7 +53,9 @@ Open **?** or **Help → Audio Setup**. Leave Output on **Default** and Monitor 
 
 If VB-CABLE is already installed, click **Use VB-CABLE** or select **CABLE Input** (sometimes **Speakers (VB-Audio Virtual Cable)**) for Output and your headphones for Monitor. Select **CABLE Output** for input in Discord and your headphones for chat playback. Choose a physical microphone in the soundboard and turn on **Mix my microphone into Output** if you want to send your voice too. Check both levels in a private test call. EZ Soundboard does not install drivers.
 
-**Mic can stay live in the tray.** Use the Mic button or the tray menu to mute. Stop All stops clips only. Quit the app to release your global shortcuts and microphone. On restart, a saved explicit Output can restore mic mixing. Check your devices after changing headsets.
+**In the Store edition, Mic starts off by default.** To let a live mic resume, select a specific Output and check **Audio Setup → Remember microphone state**. The same output must be available when you reopen the app. Mute before quitting to start muted. Turning off Remember prevents the next automatic start and leaves a live session running.
+
+**Mic can stay live in the tray.** Look for **Mic live** on the board, the destination in the status bar and a red dot on the tray icon. **Stop Clips** leaves your microphone on. Click Mic or right-click the tray icon to mute. Quit to release your global shortcuts and microphone.
 
 ---
 
@@ -87,7 +89,7 @@ The separate standalone path uses `npm start`, `npm run build` and `npm run buil
 
 Use **File → Migrate from v1.3.4** to open the standalone board. Keep its links or copy the clips into your new profile. **File → Export Soundboard** offers a self-contained ZIP with media or a smaller JSON with links. Use **File → Import Soundboard** to bring either format back. A previous board is saved before each replacement.
 
-See the [backup and migration guide](docs/backups.md) for recovery, missing files and moving to a new PC.
+**Neither backup is encrypted.** JSON can reveal your Windows username in file paths. ZIP includes entire media files, including video and metadata. The Store app explains both choices before saving. See **Help → Privacy Policy** or the [backup and migration guide](docs/backups.md).
 
 ## User Data
 

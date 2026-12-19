@@ -107,6 +107,23 @@ test('missing clips are reported before import and cannot silently produce a par
   assert.equal(f.previous().pages[0].tiles[0].file, f.a)
 })
 
+test('remembering a live microphone is local to the current board and never travels with a backup', async t => {
+  const f = fixture(t)
+  f.board.settings.mic.remember = true
+  fs.writeFileSync(f.live, JSON.stringify(f.board))
+  const expected = { enabled: false, volume: 0.6, noiseSuppression: false }
+  await exportBoard(f.board, f.json, { includeAudio: false })
+  await exportBoard(f.board, f.zip, { includeAudio: true })
+  assert.deepEqual(f.read(f.json).settings.mic, expected)
+  assert.ok(!fs.readFileSync(f.zip).includes('"remember"'))
+  const imported = await f.load(f.zip, 'copy')
+  assert.deepEqual(f.read(imported.saved).settings.mic, expected)
+  assert.deepEqual(f.previous().settings.mic, expected)
+  await f.load(imported.saved, 'link')
+  assert.deepEqual(f.previous().settings.mic, expected)
+  assert.equal(f.board.settings.mic.remember, true)
+})
+
 test('cancelling during export or import keeps existing files and cleans up temporary copies', async t => {
   const f = fixture(t)
   const options = () => {

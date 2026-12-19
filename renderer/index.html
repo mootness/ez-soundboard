@@ -30,11 +30,11 @@
       <button id="importFolderBtn" class="btn btn-secondary" title="Import all audio from a folder">
         &#128193;<span class="btn-text"> Import Folder</span>
       </button>
-      <button id="micBtn" class="btn btn-secondary" aria-pressed="false" title="Send your microphone to Output">
-        &#127908;<span class="btn-text"> Mic</span>
+      <button id="micBtn" class="btn btn-secondary" aria-pressed="false" aria-label="Enable microphone" title="Send your microphone to Output" disabled>
+        <span aria-hidden="true">&#127908;</span> <span id="micLabel">Mic</span>
       </button>
-      <button id="stopAllBtn" class="btn btn-danger" title="Stop all playing clips. Use Mic to mute your microphone.">
-        &#9632; Stop All
+      <button id="stopAllBtn" class="btn btn-danger" title="Stop all clips. Mic stays on until you mute it.">
+        &#9632; Stop Clips
       </button>
       <button id="helpBtn" class="btn btn-secondary btn-icon" title="Audio setup &amp; help">?</button>
     </div>
@@ -92,6 +92,7 @@
 
   <!-- Info bar -->
   <footer class="info-bar">
+    <span id="micStatus" role="status" aria-live="polite"></span>
     <span id="infoText">Ready</span>
     <span id="shortcutHint">Right-click a tile to assign a shortcut key</span>
   </footer>
@@ -170,7 +171,9 @@
 
       <div class="help-section setup-section">
         <div class="help-step-title">&#127908; Your voice</div>
-        <label class="setup-toggle"><input type="checkbox" id="micEnabled" /> Mix my microphone into Output</label>
+        <label class="setup-toggle"><input type="checkbox" id="micEnabled" disabled /> Mix my microphone into Output</label>
+        <label class="setup-toggle"><input type="checkbox" id="micRemember" aria-describedby="micRememberNote" disabled /> Remember microphone state</label>
+        <p id="micRememberNote" class="setup-note">Off by default. If you leave Mic on, it can start automatically next time only with the same selected Output device.</p>
         <div class="setup-row">
           <span class="setup-label">Microphone</span>
           <select id="micDevice" class="audio-output-select setup-control"></select>
@@ -185,7 +188,7 @@
           <span class="setup-label">Mic level</span>
           <div class="meter setup-control"><div class="meter-fill" id="micMeter"></div></div>
         </div>
-        <p class="setup-note">Use headphones to avoid feedback. Mic can resume on startup with a saved Output. It stays live in the tray. Click Mic or right-click the tray icon to mute. Stop All stops clips only.</p>
+        <p class="setup-note">Use headphones to avoid feedback. <strong>Mic stays live in the tray. Stop Clips leaves Mic on.</strong> Click Mic or right-click the tray icon to mute.</p>
       </div>
 
       <div class="help-section setup-section">

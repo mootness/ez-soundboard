@@ -8,7 +8,9 @@ EZ Soundboard plays files you choose. It reads their contents locally for playba
 
 The app lists Windows audio devices so you can choose Output, Monitor and a microphone. Mic starts off on a new board. When enabled, the app processes your voice in memory and sends it to Output with the clips. Monitor receives clips only. The app does not save a microphone recording.
 
-**Mic can stay live while the app is in the tray.** A saved mic setting can resume when you reopen the app with an available, explicitly selected Output. Click Mic or use the tray menu to mute or quit. Stop All stops clips only. You can also control desktop microphone access in Windows privacy settings.
+**Automatic microphone startup is off by default.** You can opt in under Audio Setup → Remember microphone state. Turning it on does not start capture. A live mic can resume when you reopen the app with the same available, specifically selected Output. Default and default communications outputs cannot resume it. Mute before quitting to start muted. Turning off Remember prevents future automatic starts. If Mic is already live, mute it separately to stop this session.
+
+**Mic can stay live in the tray.** The board shows Mic live and the Output destination. A red dot on the app’s tray icon indicates live mixing. Stop Clips only stops clips. Click Mic or use the tray menu to mute or quit. You can also control desktop microphone access in Windows privacy settings.
 
 If another app listens to your selected output through a virtual audio device, it can record or transmit your clips and voice under its own settings and privacy policy. Check the destination before enabling Mic or joining a call.
 
@@ -20,13 +22,17 @@ When you enable global hotkeys, the app registers your chosen shortcuts with Win
 
 ## Backup files
 
-Export creates a file at the location you choose. A JSON backup includes your board and full file paths, which can contain your Windows username. A portable ZIP contains your board and the original media, including complete video files and any embedded metadata. Backups are unencrypted. Review the contents and destination before sharing or saving to a synced folder.
+Export explains both choices before you select a location. Cancel is the default. A JSON backup includes your board and full file paths, which can contain your Windows username. A portable ZIP contains your board and the original media, including complete video files and any embedded metadata. Backups are unencrypted. Review the contents and destination before sharing or saving to a synced folder.
+
+Exports and Board history omit your microphone startup preference and device identifiers. Importing, migrating or recovering a board turns off both Mic and Remember microphone state.
 
 Import and migration save a copy of the previous board with its file links under Board history. Imported media copies remain in the profile so earlier boards can still find them. You can review a previous board under File → Restore Previous Board. Resetting or uninstalling the app may remove local copies and history. Export your own portable backup first. External backups stay where you saved them until you delete them.
 
 ## Data sharing and control
 
 The Store edition has no account, advertising, analytics service or GitHub update check. The app does not send your audio, board or diagnostics to its developer. Windows and Microsoft Store services, including installation, diagnostics and updates, operate under their own settings.
+
+Help → Privacy Policy opens this page on GitHub in your default browser. The app does not include board data in the link.
 
 Help → Copy Diagnostic Info places app version, hotkey status and administrator status on the Windows clipboard. Clipboard history or sync may retain that information. Review it before sharing.
 

@@ -28,9 +28,10 @@ let activeAudio = new Map()   // tileId → playing clip (audioEngine.play handl
 let masterVolume = 1.0
 let monitorVolume = 1.0       // how loud the user hears clips on the Monitor (Discord unaffected)
 let autoLevel = true          // even out clip volumes (see Auto-level)
-// Microphone passthrough settings; `enabled` is what the user chose, audioEngine.micActive()
-// whether it is actually running
-let micSettings = { enabled: false, deviceId: '', volume: 1, noiseSuppression: true }
+// enabled includes an in-flight permission request. Only a confirmed live
+// stream with explicit consent can be remembered across launches.
+let micSettings = { enabled: false, remember: false, deviceId: '', volume: 1, noiseSuppression: true }
+let restoringMic = false
 let currentTileSize = 'medium'
 let selectedSinkId = ''
 let monitorSinkId = ''
@@ -91,9 +92,13 @@ const helpModal = document.getElementById('helpModal')
 const helpCloseBtn = document.getElementById('helpCloseBtn')
 
 const micBtn         = document.getElementById('micBtn')
+const micLabel       = document.getElementById('micLabel')
+const micStatus      = document.getElementById('micStatus')
 const ctxLevelInfo   = document.getElementById('ctxLevelInfo')
 const setupChecks    = document.getElementById('setupChecks')
 const micEnabledBox  = document.getElementById('micEnabled')
+const micRememberBox = document.getElementById('micRemember')
+const micRememberNote = document.getElementById('micRememberNote')
 const micDeviceSelect = document.getElementById('micDevice')
 const micVolumeSlider = document.getElementById('micVolume')
 const micVolumeValue = document.getElementById('micVolumeValue')
@@ -189,7 +194,8 @@ async function loadConfig() {
     monitorSinkId  = config.settings?.monitorOutputDeviceId ?? ''
     globalHotkeys  = config.settings?.globalHotkeys ?? false
     autoLevel      = config.settings?.autoLevel ?? true
-    micSettings    = { ...micSettings, ...config.settings?.mic }
+    const savedMic = config.settings.mic
+    micSettings = { ...micSettings, ...savedMic, enabled: false, remember: savedMic?.remember === true }
   } catch (e) {
     console.error('Failed to load config:', e)
   }
@@ -606,7 +612,8 @@ function updateTilePlayingState(tileId, playing) {
 
 function stopAll() {
   for (const tileId of [...activeAudio.keys()]) stopTileAudio(tileId)
-  setInfo(audioEngine.micActive() ? 'All clips stopped. Mic is still live.' : 'All clips stopped')
+  setInfo(audioEngine.micActive() ? 'Clips stopped. Click Mic to mute.' :
+    micSettings.enabled ? 'Clips stopped. Click Mic to cancel the request.' : 'All clips stopped')
 }
 
 // ── Master & Monitor Volume ───────────────────
@@ -811,7 +818,7 @@ importFolderBtn.addEventListener('click', async () => {
   setInfo(`Imported ${added} file${added !== 1 ? 's' : ''} from folder`)
 })
 
-// ── Stop All ──────────────────────────────────
+// ── Stop Clips ────────────────────────────────
 stopAllBtn.addEventListener('click', stopAll)
 
 // ── Keyboard Shortcuts ────────────────────────
@@ -1346,13 +1353,14 @@ const CABLE_RE = /VB-Audio|\bCABLE\b/i
 let audioDevices = { outputs: [], inputs: [] }
 
 let switchingRoute = false
+let startingUp = true
 let refreshPending = false
 let deviceScan = 0
 
 function setSwitchingRoute(busy) {
   switchingRoute = busy
   audioOutputSelect.disabled = audioMonitorSelect.disabled = busy
-  micBtn.disabled = micEnabledBox.disabled = busy
+  micBtn.disabled = micEnabledBox.disabled = startingUp || (busy && !micSettings.enabled)
   if (!busy && refreshPending) {
     refreshPending = false
     populateAudioDevices()
@@ -1449,12 +1457,19 @@ function micErrorMessage(e) {
 
 let micIssue = ''
 
+function hasFixedOutput() {
+  // Windows can redirect either default alias to a different physical device.
+  return Boolean(selectedSinkId && selectedSinkId !== 'default' && selectedSinkId !== 'communications')
+}
+
 function saveMicSettings() {
-  config.settings.mic = { ...micSettings }
+  const enabled = micSettings.remember && hasFixedOutput() && micSettings.enabled && audioEngine.micActive()
+  config.settings.mic = { ...micSettings, enabled }
   saveConfig()
 }
 
-async function startMic() {
+async function startMic(restoring = false) {
+  restoringMic = restoring
   micIssue = ''
   try {
     if (selectedSinkId && !audioDevices.outputs.some(d => d.deviceId === selectedSinkId)) {
@@ -1473,6 +1488,8 @@ async function startMic() {
         updateMicUI()
       }
     })
+    // Don't leave a previous live state on disk during a new permission request.
+    if (config.settings.mic?.enabled) saveMicSettings()
     updateMicUI()
     const label = await pending
     if (label === null) return // a later request or a mute took ownership
@@ -1485,15 +1502,17 @@ async function startMic() {
     micIssue = micErrorMessage(e)
     setInfo(micIssue)
   }
+  restoringMic = false
   updateMicUI()
 }
 
-async function setMicEnabled(enabled) {
-  if (enabled && switchingRoute) return
+async function setMicEnabled(enabled, restoring = false) {
+  if (enabled && (startingUp || switchingRoute)) return
   micSettings.enabled = enabled
   if (enabled) {
-    await startMic()
+    await startMic(restoring)
   } else {
+    restoringMic = false
     audioEngine.stopMic()
     saveMicSettings()
     micIssue = ''
@@ -1508,8 +1527,12 @@ function updateMicUI() {
   transferMute.classList.toggle('hidden', !micSettings.enabled)
   const on = audioEngine.micActive()
   window.api.reportMicState(on, micSettings.enabled)
-  micBtn.title = on ? 'Mute microphone passthrough' : micSettings.enabled ? 'Cancel microphone request' : 'Send microphone to Output'
+  const pending = micSettings.enabled && !on
+  micBtn.title = on ? 'Mute microphone' : pending ? 'Cancel microphone request' : 'Send microphone to Output'
+  micBtn.setAttribute('aria-label', micBtn.title)
+  micLabel.textContent = on ? 'Mic live' : pending ? 'Starting…' : 'Mic'
   micBtn.classList.toggle('active', on)
+  micBtn.classList.toggle('pending', pending)
   micBtn.setAttribute('aria-pressed', String(on))
   micEnabledBox.checked = micSettings.enabled
   refreshSetup()
@@ -1517,17 +1540,26 @@ function updateMicUI() {
 
 micBtn.addEventListener('click', () => setMicEnabled(!micSettings.enabled))
 micEnabledBox.addEventListener('change', () => setMicEnabled(micEnabledBox.checked))
+micRememberBox.addEventListener('change', () => {
+  micSettings.remember = micRememberBox.checked
+  if (!micSettings.remember && restoringMic) {
+    setMicEnabled(false)
+    return
+  }
+  saveMicSettings()
+  refreshSetup()
+})
 
 micDeviceSelect.addEventListener('change', () => {
   micSettings.deviceId = micDeviceSelect.value
-  saveMicSettings()
-  if (micSettings.enabled) startMic()
+  if (micSettings.enabled) startMic(restoringMic)
+  else saveMicSettings()
 })
 
 micNoiseBox.addEventListener('change', () => {
   micSettings.noiseSuppression = micNoiseBox.checked
-  saveMicSettings()
-  if (micSettings.enabled) startMic()
+  if (micSettings.enabled) startMic(restoringMic)
+  else saveMicSettings()
 })
 
 micVolumeSlider.addEventListener('input', () => {
@@ -1603,6 +1635,16 @@ function setupStatus() {
 
 function refreshSetup() {
   updateMonitorVolumeState()
+  const destination = audioOutputSelect.selectedOptions[0]?.text || 'Output'
+  const status = audioEngine.micActive() ? 'Mic live → ' + destination :
+    micSettings.enabled ? 'Waiting for microphone access…' : ''
+  if (micStatus.textContent !== status) micStatus.textContent = status
+  micStatus.title = status
+  micRememberNote.textContent = !micSettings.remember
+    ? 'Mic will start off next time. Turn this on to resume a live mic when you reopen the app with the same Output device.'
+    : hasFixedOutput()
+      ? 'If you leave Mic on, it can restart automatically on ' + destination + '. Mute before quitting to start muted.'
+      : 'Mic will start off. Select a specific Output device to allow automatic restart.'
   const { rows, needsAttention } = setupStatus()
   helpBtn.classList.toggle('attention', needsAttention)
   const icons = { ok: '✓', warn: '!', bad: '✕', info: 'i' }
@@ -1644,6 +1686,7 @@ function drawMeters() {
 
 function syncSetupControls() {
   micEnabledBox.checked = micSettings.enabled
+  micRememberBox.checked = micSettings.remember
   micDeviceSelect.value = micSettings.deviceId
   micVolumeSlider.value = Math.round(micSettings.volume * 100)
   micVolumeValue.textContent = micVolumeSlider.value + '%'
@@ -1694,7 +1737,7 @@ autoLevelBox.addEventListener('change', () => {
 })
 // Status-bar messages from the main process (e.g. Help > Copy Diagnostic Info)
 window.api.onShowInfo(setInfo)
-// The tray icon's Stop All Sounds, used while the window is hidden in the tray
+// Stop Clips from the tray leaves microphone mixing unchanged.
 window.api.onStopAll(stopAll)
 
 // ── Strip extension helper ────────────────────
@@ -1715,8 +1758,8 @@ async function init() {
   setSwitchingRoute(true)
   // Restore confirmed outputs before starting capture. An unavailable explicit
   // device must not be replaced with the default playback device for a live mic.
-  const restoreMic = micSettings.enabled
-  micSettings.enabled = false
+  const wasEnabled = config.settings.mic?.enabled === true
+  const resumeOutput = wasEnabled && micSettings.remember && hasFixedOutput() ? selectedSinkId : ''
   const mainReady = !selectedSinkId || await audioEngine.setOutput('main', selectedSinkId)
   const monitorReady = !monitorSinkId || await audioEngine.setOutput('monitor', monitorSinkId)
   if (!mainReady) config.settings.audioOutputDeviceId = selectedSinkId = ''
@@ -1728,16 +1771,20 @@ async function init() {
   await populateAudioDevices()
   syncSetupControls()
   setInfo((await window.api.getStartupNotice()) || 'Ready — click a tile to play, right-click for options')
+  startingUp = false
+  micRememberBox.disabled = false
+  micBtn.disabled = micEnabledBox.disabled = switchingRoute
   if (!mainReady || !monitorReady) {
     setInfo(!mainReady ? 'Saved Output unavailable. Clips use Default and Mic is off.' : 'Saved Monitor unavailable. Monitor is off.')
     saveMicSettings()
   }
-  if (restoreMic && mainReady && selectedSinkId && audioDevices.outputs.some(d => d.deviceId === selectedSinkId)) {
-    setMicEnabled(true)
+  if (resumeOutput && mainReady && !switchingRoute && selectedSinkId === resumeOutput &&
+      audioDevices.outputs.some(d => d.deviceId === resumeOutput)) {
+    setMicEnabled(true, true)
   } else {
-    if (restoreMic) {
+    if (wasEnabled) {
       saveMicSettings()
-      setInfo('Mic is off. Confirm Output and enable Mic to resume passthrough.')
+      if (mainReady) setInfo('Mic is off. Check Output and enable Mic in Audio setup.')
     }
     updateMicUI()
   }

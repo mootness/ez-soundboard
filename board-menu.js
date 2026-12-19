@@ -18,11 +18,16 @@ function createBoardMenu({ getWindow, getBoard, dataDir, appData, onImported }) 
 
   async function save(signal) {
     const { response } = await dialog.showMessageBox(getWindow(), {
-      type: 'question', title: 'Export Soundboard', message: 'Include the audio files?',
-      detail: 'A portable ZIP includes each original clip once, including complete video files. A smaller JSON saves the board and full file paths. Both include your pages, labels, colors, shortcuts and volumes.',
-      buttons: ['Include Files (ZIP)', 'Board Only (JSON)', 'Cancel'], cancelId: 2, defaultId: 0, noLink: true
+      type: 'warning', title: 'Export Soundboard', message: 'Backups are not encrypted',
+      detail: [
+        'Both formats include your board, labels and shortcuts.',
+        'Include Files (ZIP) copies the original media, including complete videos and embedded metadata.',
+        'Board Only (JSON) saves full file paths that may reveal your Windows username. It does not copy media.',
+        'Choose a private location. Synced folders can upload backups. Review the contents before sharing.'
+      ].join('\n\n'),
+      buttons: ['Include Files (ZIP)', 'Board Only (JSON)', 'Cancel'], cancelId: 2, defaultId: 2, noLink: true
     })
-    if (response === 2) return
+    if (signal.aborted || (response !== 0 && response !== 1)) return
     const includeAudio = response === 0
     const ext = includeAudio ? 'zip' : 'json'
     const stamp = new Date().toISOString().slice(0, 10)

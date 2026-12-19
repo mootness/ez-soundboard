@@ -18,7 +18,7 @@ async function checkBackups({ temp, profile, page, run, tone }) {
     pages: [{ name: 'From 1.3.4', id: 'p1', tiles: [
       { id: 'one', label: 'Portable', shortcut: 'Alt+Digit8', color: 'blue', volume: 1.3, slot: 0, file: media }
     ] }],
-    settings: { globalHotkeys: true, masterVolume: 0.8, mic: { enabled: true, deviceId: 'old' } }
+    settings: { globalHotkeys: true, masterVolume: 0.8, mic: { enabled: true, remember: true, deviceId: 'old' } }
   })
   fs.writeFileSync(original, legacy)
   const items = Menu.getApplicationMenu().items.find(item => item.label === 'File').submenu.items
@@ -29,6 +29,7 @@ async function checkBackups({ temp, profile, page, run, tone }) {
   }
 
   let selection, answer, destination, saved
+  let exportWarnings = 0, savePickers = 0
   const originalDialogs = {
     showOpenDialog: dialog.showOpenDialog, showSaveDialog: dialog.showSaveDialog, showMessageBox: dialog.showMessageBox
   }
@@ -37,7 +38,10 @@ async function checkBackups({ temp, profile, page, run, tone }) {
     assert.ok(file.startsWith(temp + path.sep))
     return { canceled: false, filePaths: [file] }
   }
-  dialog.showSaveDialog = async () => ({ canceled: false, filePath: destination })
+  dialog.showSaveDialog = async () => {
+    savePickers++
+    return { canceled: false, filePath: destination }
+  }
   dialog.showMessageBox = async (_, options) => {
     assert.notEqual(options.type, 'error', options.detail)
     if (!options.buttons) {
@@ -47,6 +51,15 @@ async function checkBackups({ temp, profile, page, run, tone }) {
     }
     if (options.title === 'Import Soundboard') {
       assert.equal(await run("transferDialog.open && getComputedStyle(transferMute).display === 'none'"), true)
+    } else if (options.title === 'Export Soundboard') {
+      assert.equal(options.type, 'warning')
+      assert.match(options.message, /not encrypted/)
+      assert.match(options.detail, /complete videos and embedded metadata/)
+      assert.match(options.detail, /full file paths.*Windows username/)
+      assert.match(options.detail, /Synced folders/)
+      assert.equal(options.buttons[options.defaultId], 'Cancel')
+      assert.equal(options.cancelId, options.defaultId)
+      exportWarnings++
     }
     const index = options.buttons.indexOf(answer)
     assert.ok(index >= 0, 'Expected a dialog offering ' + answer)
@@ -63,7 +76,7 @@ async function checkBackups({ temp, profile, page, run, tone }) {
       while (!document.querySelector('#tileGrid > *') || switchingRoute || lastHotkeySync === null || levelRunning)
         await new Promise(r => setTimeout(r, 30))
     })()`)
-    assert.equal(await run('audioEngine.micActive() || micSettings.enabled || globalHotkeys'), false)
+    assert.equal(await run('audioEngine.micActive() || micSettings.enabled || micRememberBox.checked || globalHotkeys'), false)
   }
   async function save(choice, ext) {
     destination = path.join(temp, 'Exported.' + ext)
@@ -90,12 +103,19 @@ async function checkBackups({ temp, profile, page, run, tone }) {
     assert.equal(await run("!transferDialog.open && getPage().name === 'Favourites'"), true)
     assert.ok(!fs.existsSync(path.join(profile, 'Board history')))
     dialog.showMessageBox = show
+    click('Export Soundboard')
+    await wait(25)
+    assert.equal(exportWarnings, 1)
+    assert.equal(savePickers, 0, 'Cancel must stop before choosing a destination')
     await load('Migrate from', 'Import with Links')
     assert.deepEqual(await run('[getPage().name, getTileBySlot(0).shortcut, masterVolume, getTileBySlot(0).file]'),
       ['From 1.3.4', 'Alt+Digit8', 0.8, media])
     const json = await save('Board Only (JSON)', 'json')
     assert.equal(JSON.parse(fs.readFileSync(json, 'utf8')).pages[0].tiles[0].file, media)
     const zip = await save('Include Files (ZIP)', 'zip')
+    assert.equal(exportWarnings, 3)
+    assert.equal(savePickers, 2)
+    console.log('PASS  Export privacy warning before each save. Cancel skips the file picker')
     await load('Restore Previous Board', 'Import with Links')
     assert.equal(await run('getPage().name'), 'Favourites')
     fs.renameSync(media, media + '.moved')

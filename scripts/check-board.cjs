@@ -179,13 +179,14 @@ async function checkBoard({ page, run, profile, tone }) {
   // A recovered older preference must not silently re-enable the microphone.
   const older = JSON.parse(fs.readFileSync(backup, 'utf8'))
   older.settings.mic.enabled = true
+  older.settings.mic.remember = true
   older.settings.globalHotkeys = true
   fs.writeFileSync(backup, JSON.stringify(older))
   console.log('Testing intentionally incomplete JSON board. A config warning is expected.')
   fs.writeFileSync(file, JSON.stringify({ pages: [] }))
   await reload()
   assert.equal(await run('getPage().name'), 'Favourites', 'Restore the last usable board')
-  assert.equal(await run('micSettings.enabled || audioEngine.micActive() || globalHotkeys'), false)
+  assert.equal(await run('micSettings.enabled || micSettings.remember || audioEngine.micActive() || globalHotkeys'), false)
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).pages[0].name, 'Favourites')
   assert.ok(fs.readdirSync(profile).some(name => name.startsWith('soundboard.damaged-')))
   console.log('PASS  Recovered from an incomplete board and kept Mic off')
@@ -193,12 +194,16 @@ async function checkBoard({ page, run, profile, tone }) {
   const disconnected = JSON.parse(fs.readFileSync(file, 'utf8'))
   disconnected.settings.audioOutputDeviceId = 'absent-output-for-test'
   disconnected.settings.mic.enabled = true
+  disconnected.settings.mic.remember = true
   console.log('Testing intentionally missing device. A route warning is expected.')
   fs.writeFileSync(file, JSON.stringify(disconnected))
   await reload()
   assert.deepEqual(await run('[selectedSinkId, micSettings.enabled, audioEngine.micActive()]'), ['', false, false])
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).settings.mic.enabled, false)
+  const savedMic = JSON.parse(fs.readFileSync(file, 'utf8')).settings.mic
+  assert.equal(savedMic.enabled, false)
+  assert.equal(savedMic.remember, true)
   console.log('PASS  Missing saved Output disabled mic restoration')
+  await run('micRememberBox.click(); saveConfig()')
   assert.deepEqual(failures, [])
   console.log('PASS  Folder import, editing, resizing, search, shortcuts, clip replacement and page navigation')
 }

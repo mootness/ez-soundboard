@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { app, Menu, globalShortcut } = require('electron')
+const { app, Menu, globalShortcut, shell } = require('electron')
 const temp = process.argv[2]
 const mode = process.argv[3]
 assert.ok(['--store-preview', '--store-archive', '--store-relaunch'].includes(mode))
@@ -66,15 +66,24 @@ app.on('browser-window-created', (_, window) => {
     assert.equal(window.isVisible(), false)
     const help = Menu.getApplicationMenu().items.find(item => item.label === 'Help')
     assert.deepEqual(help.submenu.items.filter(item => item.label).map(item => item.label),
-      ['Copy Diagnostic Info', 'Audio Setup'])
+      ['Copy Diagnostic Info', 'Audio Setup', 'Privacy Policy'])
+    const openExternal = shell.openExternal
+    let policy
+    try {
+      shell.openExternal = async url => { policy = url }
+      help.submenu.items.find(item => item.label === 'Privacy Policy').click()
+      assert.equal(policy, 'https://github.com/mootness/ez-soundboard/blob/feature/microsoft-store/docs/privacy.md')
+    } finally {
+      shell.openExternal = openExternal
+    }
     assert.equal(await run("typeof window.api.updaterCheck === 'undefined' && !document.getElementById('updateBar')"), true)
     assert.equal(await run('isSecureContext && !!navigator.mediaDevices && typeof require === "undefined"'), true)
     await run(`(async () => {
-      while (!document.querySelector('#tileGrid > *') || switchingRoute)
+      while (!document.querySelector('#tileGrid > *') || switchingRoute || startingUp)
         await new Promise(r => setTimeout(r, 50))
       await openSetup()
     })()`)
-    assert.equal(await run("!!document.querySelector('#setupDevices #audioOutputSelect') && !micSettings.enabled"), true)
+    assert.equal(await run("!!document.querySelector('#setupDevices #audioOutputSelect') && !micSettings.enabled && !micRememberBox.checked"), true)
     await run('closeSetup()')
     assert.equal(await run("!!document.querySelector('.toolbar #audioOutputSelect')"), true)
     console.log('PASS  Isolated profile, Store menu, sandbox, audio setup and default mic state')
@@ -126,6 +135,7 @@ app.on('browser-window-created', (_, window) => {
     })()`)
     assert.equal(await run('audioEngine.micActive()'), false)
     console.log('PASS  Synthetic microphone connected and muted over the tray channel')
+    if (!formats) await require('./check-privacy.cjs').checkPrivacy({ page, run, profile, window })
     const accelerator = 'Control+Alt+Shift+F24'
     const binding = [{ shortcut: accelerator, accelerator }]
     assert.deepEqual(await run(`window.api.setGlobalHotkeys(${JSON.stringify(binding)}, true)`), [])

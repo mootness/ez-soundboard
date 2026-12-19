@@ -526,6 +526,16 @@ html, body {
   white-space: nowrap;
 }
 #infoText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#micStatus {
+  flex: 0 0 auto;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ffb7b7;
+  font-weight: 700;
+}
+#micStatus:empty, #micStatus:not(:empty) ~ #shortcutHint { display: none; }
+#micStatus:not(:empty) + #infoText { flex: 1; }
 
 /* ── Context Menu ─────────────────────────────── */
 .context-menu {
@@ -899,11 +909,21 @@ input[type=range]::-webkit-slider-thumb {
 }
 .meter-fill.hot { background: var(--danger); }
 
-/* Mic button while passthrough is on */
-.btn-secondary.active {
-  background: var(--bg3);
-  color: var(--accent);
-  border-color: var(--accent);
+/* Keep the live label visible even when the toolbar is hidden. */
+#micBtn.active {
+  background: #84243a;
+  color: white;
+  border-color: #ff98a6;
+}
+#micBtn.pending {
+  background: #58421a;
+  color: #ffe1a2;
+  border-color: #ffc85e;
+}
+#micRememberNote {
+  margin: 0 0 10px 21px;
+  color: #b7c6e0;
+  overflow-wrap: anywhere;
 }
 
 /* A dot on the help button when the setup needs attention */
@@ -964,7 +984,7 @@ body {
    so the layout adapts below instead of wrapping or clipping. */
 
 /* Drop the in-app title first — the window's title bar already shows it */
-@media (max-width: 780px) {
+@media (max-width: 830px) {
   .header-left { display: none; }
 }
 
@@ -979,9 +999,15 @@ body {
   #shortcutHint { display: none; }
 }
 
-/* Narrower still: the Import and Mic buttons shrink to their icons */
-@media (max-width: 600px) {
+/* Keep the mic state and Stop Clips readable at the minimum window size. */
+@media (max-width: 650px) {
   .btn-text { display: none; }
+  .header-right { gap: 5px; }
+  .header-right .btn { padding-inline: 8px; }
+}
+@media (max-width: 540px) {
+  .master-volume input[type=range] { width: 62px; }
+  .master-volume { gap: 4px; }
 }
 
 /* Short: hide the toolbar to leave room for tiles (it stays while a search is active, so the

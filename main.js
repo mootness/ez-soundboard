@@ -130,7 +130,10 @@ function readConfig() {
   try {
     const config = loadBoard(CONFIG_BACKUP_PATH)
     // A later mute or hotkey opt-out might be missing from an older backup.
-    if (config.settings?.mic) config.settings.mic.enabled = false
+    if (config.settings?.mic) {
+      config.settings.mic.enabled = false
+      config.settings.mic.remember = false
+    }
     if (config.settings) config.settings.globalHotkeys = false
     startupNotice = writeConfig(config)
       ? 'Restored your board from backup. Mic and global hotkeys are off.'
@@ -203,6 +206,8 @@ function createWindow() {
 
   const page = mainWindow.webContents
   page.on('did-start-navigation', () => boardMenu.cancel())
+  page.on('did-navigate', () => setMicState('off'))
+  page.on('render-process-gone', () => setMicState('off'))
   page.setWindowOpenHandler(() => ({ action: 'deny' }))
   page.on('will-navigate', event => event.preventDefault())
   const isBoard = contents => contents === page && contents.getURL() === boardURL
@@ -309,10 +314,31 @@ function appIcon(size) {
   return image.resize({ width: pixels, height: pixels, quality: 'best' })
 }
 
+// Overlay a red dot with a white rim on the Windows tray icon while live.
+// Windows nativeImage bitmaps are BGRA. Paint a copy so mute restores the icon.
+function liveMicIcon(icon) {
+  const { width, height } = icon.getSize()
+  const pixels = icon.toBitmap()
+  if (pixels.length !== width * height * 4) return icon
+  const radius = Math.round(width / 4)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const distance = Math.hypot(x + 0.5 - width + radius, y + 0.5 - radius)
+      if (distance <= radius) {
+        pixels.writeUInt32LE(distance <= radius * 0.75 ? 0xffe21e42 : 0xffffffff, 4 * (y * width + x))
+      }
+    }
+  }
+  return nativeImage.createFromBitmap(pixels, { width, height })
+}
+
+let trayIcons
 function createTray() {
   const icon = appIcon(16)
   if (icon.isEmpty()) return // no icon to show, so no tray (and the close button quits)
   try {
+    trayIcons = { off: icon, pending: icon, live: liveMicIcon(icon) }
+    if (smokeTest) return
     tray = new Tray(icon)
   } catch (e) {
     console.error('Failed to create the tray icon:', e)
@@ -324,17 +350,24 @@ function createTray() {
 }
 
 let micState = 'off'
+function setMicState(next) {
+  if (micState === next) return
+  micState = next
+  tray?.setImage(trayIcons[next])
+  tray?.setToolTip(next === 'live' ? 'EZ Soundboard — Mic live. Right-click to mute.' :
+    next === 'pending' ? 'EZ Soundboard — Waiting for microphone access' : 'EZ Soundboard')
+  tray?.setContextMenu(buildTrayMenu())
+}
+
 ipcMain.on('mic:state', (event, active, enabled) => {
   if (event.sender !== mainWindow?.webContents) return
-  micState = active ? 'live' : enabled ? 'pending' : 'off'
-  tray?.setToolTip(micState === 'live' ? 'EZ Soundboard — Mic live' : 'EZ Soundboard')
-  tray?.setContextMenu(buildTrayMenu())
+  setMicState(active ? 'live' : enabled ? 'pending' : 'off')
 })
 
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: 'Open EZ Soundboard', click: showWindow },
-    { label: 'Stop All Clips', click: () => sendToWindow('stop-all') },
+    { label: 'Stop Clips', click: () => sendToWindow('stop-all') },
     {
       label: micState === 'live' ? 'Mute Microphone' : micState === 'pending' ? 'Cancel Microphone Request' : 'Microphone Off',
       enabled: micState !== 'off',
@@ -662,6 +695,11 @@ function createAppMenu() {
           label: 'Audio Setup',
           click: () => mainWindow?.webContents.send('open-help-modal')
         },
+        ...(isStore ? [{
+          label: 'Privacy Policy',
+          click: () => shell.openExternal('https://github.com/mootness/ez-soundboard/blob/feature/microsoft-store/docs/privacy.md')
+            .catch(() => sendToWindow('show-info', 'Could not open the privacy policy in your browser.'))
+        }] : []),
         ...(updater ? [{
           label: 'Support on Ko-fi',
           click: () => shell.openExternal('https://ko-fi.com/mootness')
@@ -688,7 +726,7 @@ if ((app.isPackaged || preview) && !app.requestSingleInstanceLock()) {
     powerMonitor.on('resume', () => sendToWindow('system:resume'))
     protocol.handle('ezboard', serveBoard)
     createWindow()
-    if (!smokeTest) createTray()
+    createTray()
     createAppMenu()
     updater?.initUpdater(mainWindow)
 
