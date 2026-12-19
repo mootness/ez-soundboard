@@ -92,11 +92,18 @@ const audioEngine = (() => {
     if (b.ctx.state !== 'running') b.ctx.resume().catch(() => {})
   }
 
-  function closeMonitorIfRedundant() {
-    if (buses.monitor && (sinks.monitor == null || sinks.monitor === sinks.main)) {
-      buses.monitor.ctx.close().catch(() => {})
+  function syncMonitor() {
+    const monitor = buses.monitor
+    if (!monitor) return
+    if (sinks.monitor == null) {
+      monitor.ctx.close().catch(() => {})
       buses.monitor = null
+      return
     }
+    // Muting a duplicate keeps its validated destination. Recreating this bus
+    // lazily after Output moves away would send clips to the Windows default.
+    const gain = sinks.monitor === sinks.main ? 0 : volumes.monitor
+    monitor.volume.gain.setTargetAtTime(gain, monitor.ctx.currentTime, 0.015)
   }
 
   // Commit only after the context accepts the destination. An explicit device
@@ -104,19 +111,19 @@ const audioEngine = (() => {
   async function setOutput(name, sinkId) {
     if (name === 'monitor' && sinkId === null) {
       sinks.monitor = null
-      closeMonitorIfRedundant()
+      syncMonitor()
       return true
     }
     if (name === 'main' && sinkId !== sinks.main) stopMic()
-    const b = buses[name] || (buses[name] = createBus(name))
     try {
+      const b = buses[name] || (buses[name] = createBus(name))
       if (b.ctx.sinkId !== sinkId) await b.ctx.setSinkId(sinkId)
     } catch (e) {
       console.warn(`Could not switch the ${name} output:`, e)
       return false
     }
     sinks[name] = sinkId
-    closeMonitorIfRedundant()
+    syncMonitor()
     return true
   }
 
@@ -130,6 +137,7 @@ const audioEngine = (() => {
   // One output's own volume, e.g. how loud the user hears clips on the monitor
   function setOutputVolume(name, gain) {
     volumes[name] = gain
+    if (name === 'monitor') return syncMonitor()
     const b = buses[name]
     if (b) b.volume.gain.setTargetAtTime(gain, b.ctx.currentTime, 0.015)
   }

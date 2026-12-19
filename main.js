@@ -515,8 +515,11 @@ let hotkeyStatus = { enabled: false, working: [], failed: [] }
 // because another app already owns that key combo.
 ipcMain.handle('hotkeys:set', (_, hotkeys, enabled) => {
   globalShortcut.unregisterAll()
+  for (const { pending } of hotkeyTimings.values()) clearTimeout(pending)
+  hotkeyTimings.clear()
   const failed = []
   hotkeyStatus = { enabled: !!enabled, working: [], failed: [] }
+  if (!enabled) return failed
   for (const { shortcut, accelerator } of hotkeys) {
     let ok = false
     try {

@@ -91,6 +91,15 @@ test('identical output and monitor do not play a second copy', async () => {
   assert.deepEqual(clips, ['speakers'])
 })
 
+test('Monitor returns to the selected headphones after Output temporarily matches it', async () => {
+  const { engine, clips } = fixture()
+  await engine.setOutput('monitor', 'headphones')
+  await engine.setOutput('main', 'headphones')
+  await engine.setOutput('main', 'cable')
+  await engine.play('test.wav', 1).start()
+  assert.deepEqual(clips, ['cable', 'headphones'])
+})
+
 test('a disconnected input clears the live stream and notifies the board', async () => {
   const stream = fakeStream()
   const { engine } = fixture(async () => stream)

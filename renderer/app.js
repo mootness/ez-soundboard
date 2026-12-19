@@ -140,6 +140,7 @@ async function loadConfig() {
     const loaded = await window.api.readConfig()
     if (loaded && loaded.pages && loaded.pages.length > 0) {
       config = loaded
+      config.settings ??= {}
     } else {
       config = {
         pages: [{ id: generateId(), name: 'Page 1', tiles: [] }],
@@ -570,7 +571,7 @@ function updateTilePlayingState(tileId, playing) {
 
 function stopAll() {
   for (const tileId of [...activeAudio.keys()]) stopTileAudio(tileId)
-  setInfo('All sounds stopped')
+  setInfo(audioEngine.micActive() ? 'All clips stopped. Mic is still live.' : 'All clips stopped')
 }
 
 // ── Master & Monitor Volume ───────────────────
@@ -1430,12 +1431,15 @@ function micErrorMessage(e) {
   }
 }
 
+let micIssue = ''
+
 function saveMicSettings() {
   config.settings.mic = { ...micSettings }
   saveConfig()
 }
 
 async function startMic() {
+  micIssue = ''
   try {
     if (selectedSinkId && !audioDevices.outputs.some(d => d.deviceId === selectedSinkId)) {
       throw new Error('Select an available Output before enabling Mic.')
@@ -1448,7 +1452,8 @@ async function startMic() {
       onEnded: () => {
         micSettings.enabled = false
         saveMicSettings()
-        setInfo('Your microphone was disconnected — mic passthrough stopped')
+        micIssue = 'Your microphone was disconnected. Mic is off.'
+        setInfo(micIssue)
         updateMicUI()
       }
     })
@@ -1461,7 +1466,8 @@ async function startMic() {
     micSettings.enabled = false
     audioEngine.stopMic()
     saveMicSettings()
-    setInfo(micErrorMessage(e))
+    micIssue = micErrorMessage(e)
+    setInfo(micIssue)
   }
   updateMicUI()
 }
@@ -1474,6 +1480,7 @@ async function setMicEnabled(enabled) {
   } else {
     audioEngine.stopMic()
     saveMicSettings()
+    micIssue = ''
     setInfo('Mic passthrough off')
     updateMicUI()
   }
@@ -1538,6 +1545,8 @@ function setupStatus() {
     rows.push({ state: 'ok', text: 'Mic is live on Output, including while in the tray.' })
   } else if (micSettings.enabled) {
     rows.push({ state: 'info', text: 'Waiting for microphone access…' })
+  } else if (micIssue) {
+    rows.push({ state: 'warn', text: micIssue })
   }
 
   const ducking = { mute: 'mutes other sounds', reduce80: 'turns other sounds down 80%', reduce50: 'turns other sounds down 50%' }[callDucking]
