@@ -100,3 +100,58 @@ test('a disconnected input clears the live stream and notifies the board', async
   assert.equal(ended, 1)
   assert.equal(engine.micActive(), false)
 })
+
+test('mute during permission prompt discards the stream even before it exists', async () => {
+  const stream = fakeStream()
+  const request = Promise.withResolvers()
+  const { engine, mics } = fixture(() => request.promise)
+  const starting = engine.startMic(options)
+  engine.stopMic()
+  request.resolve(stream)
+  assert.equal(await starting, null)
+  assert.equal(engine.micActive(), false)
+  assert.equal(stream.track.stopped, true)
+  assert.deepEqual(mics, [])
+})
+
+test('an obsolete input choice cannot replace or stop a newer microphone', async () => {
+  const stale = fakeStream('First')
+  const latest = fakeStream('Second')
+  const request = Promise.withResolvers()
+  const { engine, mics } = fixture(({ audio }) =>
+    audio.deviceId.exact === 'first' ? request.promise : Promise.resolve(latest))
+  const first = engine.startMic({ ...options, deviceId: 'first' })
+  await engine.startMic(options)
+  request.resolve(stale)
+  assert.equal(await first, null)
+  assert.equal(stale.track.stopped, true)
+  assert.equal(latest.track.stopped, false)
+  assert.equal(engine.micActive(), true)
+  assert.equal(mics.length, 1)
+})
+
+test('a failed first output is reported before any mic connects', async () => {
+  const { engine, mics } = fixture()
+  assert.equal(await engine.setOutput('main', 'gone'), false)
+  assert.deepEqual(mics, [])
+})
+
+test('switching stops capture and a rejected device leaves the last clip route intact', async () => {
+  const stream = fakeStream()
+  const { engine, clips } = fixture(async () => stream)
+  await engine.setOutput('main', 'cable')
+  await engine.startMic(options)
+  assert.equal(await engine.setOutput('main', 'gone'), false)
+  assert.equal(stream.track.stopped, true)
+  assert.equal(engine.micActive(), false)
+  await engine.play('test.wav', 1).start()
+  assert.deepEqual(clips, ['cable'])
+})
+
+test('feedback protection rejects the cable as a mic before connecting the graph', async () => {
+  const stream = fakeStream('CABLE Output')
+  const { engine, mics } = fixture(async () => stream)
+  await assert.rejects(engine.startMic({ ...options, allowInput: () => false }), /physical microphone/)
+  assert.equal(stream.track.stopped, true)
+  assert.deepEqual(mics, [])
+})

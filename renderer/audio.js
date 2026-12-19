@@ -56,14 +56,8 @@ const audioEngine = (() => {
     return { input: limiter, output: clipper }
   }
 
-  function createBus(name, sinkId) {
-    let ctx
-    try {
-      ctx = new AudioContext({ latencyHint: 'interactive', sinkId })
-    } catch (e) {
-      console.warn('Output device unavailable, using the default device:', e)
-      ctx = new AudioContext({ latencyHint: 'interactive' })
-    }
+  function createBus(name) {
+    const ctx = new AudioContext({ latencyHint: 'interactive' })
     const clips = ctx.createGain()   // every clip, at the master volume
     clips.gain.value = master
     const mix = ctx.createGain()     // clips + microphone
@@ -85,7 +79,7 @@ const audioEngine = (() => {
   // duplicate the main output
   function bus(name) {
     if (name === 'monitor' && (sinks.monitor == null || sinks.monitor === sinks.main)) return null
-    if (!buses[name]) buses[name] = createBus(name, sinks[name])
+    if (!buses[name]) buses[name] = createBus(name)
     return buses[name]
   }
 
@@ -100,20 +94,25 @@ const audioEngine = (() => {
     }
   }
 
-  // Points an output at a device ('' = system default; for the monitor, null = off).
-  // Resolves false if the device couldn't be used.
+  // Commit only after the context accepts the destination. An explicit device
+  // must never silently become the default, especially when restoring a mic.
   async function setOutput(name, sinkId) {
-    sinks[name] = sinkId
-    closeMonitorIfRedundant()
-    const b = buses[name]
-    if (!b) return true
-    try {
-      await b.ctx.setSinkId(sinkId ?? '')
+    if (name === 'monitor' && sinkId === null) {
+      sinks.monitor = null
+      closeMonitorIfRedundant()
       return true
+    }
+    if (name === 'main' && sinkId !== sinks.main) stopMic()
+    const b = buses[name] || (buses[name] = createBus(name))
+    try {
+      if (b.ctx.sinkId !== sinkId) await b.ctx.setSinkId(sinkId)
     } catch (e) {
       console.warn(`Could not switch the ${name} output:`, e)
       return false
     }
+    sinks[name] = sinkId
+    closeMonitorIfRedundant()
+    return true
   }
 
   function setMaster(gain) {
@@ -201,38 +200,59 @@ const audioEngine = (() => {
   // Discord's tends to treat sound effects as noise and mute them.
   const mic = { stream: null, source: null, gain: null, meter: null }
 
-  async function startMic({ deviceId, noiseSuppression, volume, onEnded }) {
+  let micRequest = 0
+
+  async function startMic({ deviceId, noiseSuppression, volume, onEnded, allowInput }) {
     stopMic()
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        deviceId: deviceId ? { exact: deviceId } : undefined,
-        noiseSuppression,
-        echoCancellation: false,
-        autoGainControl: false
+    const request = micRequest
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
+          noiseSuppression,
+          echoCancellation: false,
+          autoGainControl: false
+        }
+      })
+      // Permission and driver initialization can finish after mute, a device
+      // change or a later start. Only the newest request owns the live graph.
+      if (request !== micRequest) return null
+      const track = stream.getAudioTracks()[0]
+      if (allowInput && !allowInput(track.label)) {
+        throw new Error('Choose a physical microphone in Audio setup to avoid feedback.')
       }
-    })
-    const b = bus('main')
-    mic.stream = stream
-    mic.source = b.ctx.createMediaStreamSource(stream)
-    mic.gain = b.ctx.createGain()
-    mic.gain.gain.value = volume
-    mic.meter = b.ctx.createAnalyser()
-    mic.meter.fftSize = 2048
-    mic.source.connect(mic.gain)
-    mic.gain.connect(b.mix)
-    mic.gain.connect(mic.meter)
-    wake(b)
-    const track = stream.getAudioTracks()[0]
-    // Unplugged, or taken away by Windows
-    track.addEventListener('ended', () => {
-      if (mic.stream !== stream) return
-      stopMic()
-      onEnded?.()
-    })
-    return track.label
+      const b = bus('main')
+      if (b.ctx.sinkId !== sinks.main) throw new Error('Select the Output again before enabling Mic.')
+      const source = b.ctx.createMediaStreamSource(stream)
+      const gain = b.ctx.createGain()
+      gain.gain.value = volume
+      const meter = b.ctx.createAnalyser()
+      meter.fftSize = 2048
+      source.connect(gain)
+      gain.connect(meter)
+      track.addEventListener('ended', () => {
+        if (mic.stream !== stream) return
+        stopMic()
+        onEnded?.()
+      })
+      gain.connect(b.mix)
+      Object.assign(mic, { stream, source, gain, meter })
+      wake(b)
+      return track.label
+    } catch (error) {
+      if (request !== micRequest) return null
+      if (mic.stream === stream) stopMic()
+      throw error
+    } finally {
+      if (stream && mic.stream !== stream) {
+        for (const track of stream.getTracks()) track.stop()
+      }
+    }
   }
 
   function stopMic() {
+    micRequest++
     if (!mic.stream) return
     for (const track of mic.stream.getTracks()) track.stop()
     mic.source.disconnect()

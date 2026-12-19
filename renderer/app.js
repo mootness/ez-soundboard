@@ -167,7 +167,7 @@ async function loadConfig() {
 async function saveConfig() {
   config.settings.masterVolume = masterVolume
   syncGlobalHotkeys()
-  await window.api.writeConfig(config)
+  if (!(await window.api.writeConfig(config))) setInfo('Could not save the board. Check available storage and folder permissions.')
 }
 
 // ── Render: Pages ─────────────────────────────
@@ -1328,64 +1328,88 @@ searchClearBtn.addEventListener('click', () => {
 const CABLE_RE = /VB-Audio|\bCABLE\b/i
 let audioDevices = { outputs: [], inputs: [] }
 
+let switchingRoute = false
+let refreshPending = false
+let deviceScan = 0
+
+function setSwitchingRoute(busy) {
+  switchingRoute = busy
+  audioOutputSelect.disabled = audioMonitorSelect.disabled = busy
+  micBtn.disabled = micEnabledBox.disabled = busy
+  if (!busy && refreshPending) {
+    refreshPending = false
+    populateAudioDevices()
+  }
+}
+
+function fillDeviceList(select, list, current, placeholder) {
+  select.replaceChildren(new Option(placeholder, ''))
+  for (const [index, device] of list.entries()) {
+    const option = new Option(device.label || `Device ${index + 1}`, device.deviceId)
+    select.add(option)
+  }
+  if (current && !list.some(device => device.deviceId === current)) {
+    select.add(new Option('Unavailable — select another device', current))
+  }
+  select.value = current
+}
+
 async function populateAudioDevices() {
-  if (!navigator.mediaDevices?.enumerateDevices) return
+  if (switchingRoute) { refreshPending = true; return }
+  const scan = ++deviceScan
+  let devices = []
   try {
-    const devices = await navigator.mediaDevices.enumerateDevices()
-    const outputs = devices.filter(d => d.kind === 'audiooutput' && d.deviceId !== 'default')
-    // 'default' and 'communications' are Windows' aliases for devices that are also listed by name
-    const inputs = devices.filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications')
-    audioDevices = { outputs, inputs }
-
-    const buildOptions = (selectEl, list, currentId, defaultLabel, fallbackName) => {
-      selectEl.innerHTML = ''
-      const none = document.createElement('option')
-      none.value = ''
-      none.textContent = defaultLabel
-      selectEl.appendChild(none)
-      list.forEach((device, i) => {
-        const opt = document.createElement('option')
-        opt.value = device.deviceId
-        opt.textContent = device.label || `${fallbackName} ${i + 1}`
-        if (device.deviceId === currentId) opt.selected = true
-        selectEl.appendChild(opt)
-      })
-    }
-
-    if (outputs.length) {
-      buildOptions(audioOutputSelect,  outputs, selectedSinkId, 'Default', 'Output device')
-      buildOptions(audioMonitorSelect, outputs, monitorSinkId,  'Off', 'Output device')
-    }
-    // Not the cable's own output: passing that through would feed the soundboard back into itself
-    buildOptions(micDeviceSelect, inputs.filter(d => !CABLE_RE.test(d.label)), micSettings.deviceId, 'Default microphone', 'Microphone')
+    devices = await navigator.mediaDevices.enumerateDevices()
   } catch (e) {
     console.warn('Could not enumerate audio devices:', e)
   }
+  if (scan !== deviceScan) return
+  if (switchingRoute) { refreshPending = true; return }
+  const outputs = devices.filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default')
+  const inputs = devices.filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default'
+    && d.deviceId !== 'communications' && !CABLE_RE.test(d.label))
+  audioDevices = { outputs, inputs }
+  if (selectedSinkId && !outputs.some(d => d.deviceId === selectedSinkId)) {
+    setMicEnabled(false)
+    setInfo('Output unavailable. Mic stopped. Select another Output or reconnect the device.')
+  }
+  fillDeviceList(audioOutputSelect, outputs, selectedSinkId, 'Default')
+  fillDeviceList(audioMonitorSelect, outputs, monitorSinkId, 'Off')
+  fillDeviceList(micDeviceSelect, inputs, micSettings.deviceId, 'Default microphone')
   refreshSetup()
 }
 
-// Headsets plugged in or out, VB-Cable installed, ...
 navigator.mediaDevices?.addEventListener('devicechange', populateAudioDevices)
+window.api.onResume(populateAudioDevices)
 
-audioOutputSelect.addEventListener('change', async () => {
-  selectedSinkId = audioOutputSelect.value
-  config.settings.audioOutputDeviceId = selectedSinkId
-  saveConfig()
-  const label = audioOutputSelect.options[audioOutputSelect.selectedIndex]?.text ?? 'Default'
-  setInfo(`Output: ${label}`)
-  if (!(await audioEngine.setOutput('main', selectedSinkId))) setInfo(`Couldn't switch the Output to ${label}`)
-  refreshSetup()
-})
+async function switchOutput(name, select) {
+  if (switchingRoute) return
+  const main = name === 'main'
+  const next = select.value
+  const label = select.selectedOptions[0]?.text
+  const previous = main ? selectedSinkId : monitorSinkId
+  const paused = main && micSettings.enabled
+  setSwitchingRoute(true)
+  try {
+    if (paused) await setMicEnabled(false)
+    const ok = await audioEngine.setOutput(name, main ? next : (next || null))
+    if (ok) {
+      if (main) config.settings.audioOutputDeviceId = selectedSinkId = next
+      else config.settings.monitorOutputDeviceId = monitorSinkId = next
+      setInfo(`${main ? 'Output' : 'Monitor'}: ${label}${paused ? ' — Mic stopped. Check Output before enabling it again.' : ''}`)
+      await saveConfig()
+    } else {
+      select.value = previous
+      setInfo(`Could not switch to ${label}.${paused ? ' Mic stopped.' : ''}`)
+    }
+  } finally {
+    setSwitchingRoute(false)
+    refreshSetup()
+  }
+}
 
-audioMonitorSelect.addEventListener('change', async () => {
-  monitorSinkId = audioMonitorSelect.value
-  config.settings.monitorOutputDeviceId = monitorSinkId
-  saveConfig()
-  const label = audioMonitorSelect.options[audioMonitorSelect.selectedIndex]?.text ?? 'Off'
-  setInfo(monitorSinkId ? `Monitor: ${label}` : 'Monitor disabled')
-  if (!(await audioEngine.setOutput('monitor', monitorSinkId || null))) setInfo(`Couldn't switch the Monitor to ${label}`)
-  refreshSetup()
-})
+audioOutputSelect.addEventListener('change', () => switchOutput('main', audioOutputSelect))
+audioMonitorSelect.addEventListener('change', () => switchOutput('monitor', audioMonitorSelect))
 
 // ── Microphone Passthrough ────────────────────
 // Mixes the user's real mic into the Output, so with Discord's input set to the cable, Discord
@@ -1413,8 +1437,12 @@ function saveMicSettings() {
 
 async function startMic() {
   try {
-    const label = await audioEngine.startMic({
+    if (selectedSinkId && !audioDevices.outputs.some(d => d.deviceId === selectedSinkId)) {
+      throw new Error('Select an available Output before enabling Mic.')
+    }
+    const pending = audioEngine.startMic({
       deviceId: micSettings.deviceId,
+      allowInput: label => !CABLE_RE.test(label),
       noiseSuppression: micSettings.noiseSuppression,
       volume: micSettings.volume,
       onEnded: () => {
@@ -1424,17 +1452,14 @@ async function startMic() {
         updateMicUI()
       }
     })
-    if (CABLE_RE.test(label)) {
-      // Windows' default recording device is often set to the cable for Discord
-      audioEngine.stopMic()
-      micSettings.enabled = false
-      saveMicSettings()
-      setInfo('Your default microphone is the virtual cable — pick your real microphone in Discord setup')
-    } else {
-      setInfo(`Mic passthrough on: ${label}`)
-    }
+    updateMicUI()
+    const label = await pending
+    if (label === null) return // a later request or a mute took ownership
+    saveMicSettings()
+    setInfo(`Mic passthrough on: ${label}`)
   } catch (e) {
     micSettings.enabled = false
+    audioEngine.stopMic()
     saveMicSettings()
     setInfo(micErrorMessage(e))
   }
@@ -1442,19 +1467,24 @@ async function startMic() {
 }
 
 async function setMicEnabled(enabled) {
+  if (enabled && switchingRoute) return
   micSettings.enabled = enabled
-  saveMicSettings()
   if (enabled) {
     await startMic()
   } else {
     audioEngine.stopMic()
+    saveMicSettings()
     setInfo('Mic passthrough off')
     updateMicUI()
   }
 }
 
+window.api.onMuteMic(() => setMicEnabled(false))
+
 function updateMicUI() {
   const on = audioEngine.micActive()
+  window.api.reportMicState(on, micSettings.enabled)
+  micBtn.title = on ? 'Mute microphone passthrough' : micSettings.enabled ? 'Cancel microphone request' : 'Send microphone to Output'
   micBtn.classList.toggle('active', on)
   micBtn.setAttribute('aria-pressed', String(on))
   micEnabledBox.checked = micSettings.enabled
@@ -1652,15 +1682,35 @@ async function init() {
   })
   updateGlobalHotkeysBtn()
   audioEngine.setMaster(masterVolume)
-  audioEngine.setOutput('main', selectedSinkId)
-  audioEngine.setOutput('monitor', monitorSinkId || null)
+  setSwitchingRoute(true)
+  // Restore confirmed outputs before starting capture. An unavailable explicit
+  // device must not be replaced with the default playback device for a live mic.
+  const restoreMic = micSettings.enabled
+  micSettings.enabled = false
+  const mainReady = !selectedSinkId || await audioEngine.setOutput('main', selectedSinkId)
+  const monitorReady = !monitorSinkId || await audioEngine.setOutput('monitor', monitorSinkId)
+  if (!mainReady) config.settings.audioOutputDeviceId = selectedSinkId = ''
+  if (!monitorReady) config.settings.monitorOutputDeviceId = monitorSinkId = ''
+  setSwitchingRoute(false)
   audioEngine.setOutputVolume('monitor', monitorVolume)
   renderPages()
   renderTiles()
   await populateAudioDevices()
   syncSetupControls()
   setInfo((await window.api.getStartupNotice()) || 'Ready — click a tile to play, right-click for options')
-  if (micSettings.enabled) startMic()
+  if (!mainReady || !monitorReady) {
+    setInfo(!mainReady ? 'Saved Output unavailable. Clips use Default and Mic is off.' : 'Saved Monitor unavailable. Monitor is off.')
+    saveMicSettings()
+  }
+  if (restoreMic && mainReady && selectedSinkId && audioDevices.outputs.some(d => d.deviceId === selectedSinkId)) {
+    setMicEnabled(true)
+  } else {
+    if (restoreMic) {
+      saveMicSettings()
+      setInfo('Mic is off. Confirm Output and enable Mic to resume passthrough.')
+    }
+    updateMicUI()
+  }
   syncGlobalHotkeys()
   // Measure any clips not measured yet, or whose files changed since
   for (const page of config.pages) {

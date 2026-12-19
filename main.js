@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, clipboard, screen } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, clipboard, screen, powerMonitor } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const { spawn, execFile } = require('child_process')
@@ -256,10 +256,23 @@ function createTray() {
   tray.on('click', showWindow)
 }
 
+let micState = 'off'
+ipcMain.on('mic:state', (event, active, enabled) => {
+  if (event.sender !== mainWindow?.webContents) return
+  micState = active ? 'live' : enabled ? 'pending' : 'off'
+  tray?.setToolTip(micState === 'live' ? 'EZ Soundboard — Mic live' : 'EZ Soundboard')
+  tray?.setContextMenu(buildTrayMenu())
+})
+
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: 'Open EZ Soundboard', click: showWindow },
-    { label: 'Stop All Sounds', click: () => sendToWindow('stop-all') },
+    { label: 'Stop All Clips', click: () => sendToWindow('stop-all') },
+    {
+      label: micState === 'live' ? 'Mute Microphone' : micState === 'pending' ? 'Cancel Microphone Request' : 'Microphone Off',
+      enabled: micState !== 'off',
+      click: () => sendToWindow('mic:mute')
+    },
     { type: 'separator' },
     closeActionMenuItem(),
     { type: 'separator' },
@@ -565,6 +578,7 @@ if (app.isPackaged && !app.requestSingleInstanceLock()) {
     ensureDirectories()
     readAppSettings()
     readRunningAsAdmin()
+    powerMonitor.on('resume', () => sendToWindow('system:resume'))
     createWindow()
     createTray()
     createAppMenu()
