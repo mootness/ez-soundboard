@@ -4,6 +4,9 @@
   "description": "A desktop soundboard app",
   "author": "mootness",
   "main": "main.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "test": "node --test",
     "start": "electron .",
@@ -15,7 +18,7 @@
     "electron-updater": "^6.3.0"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
+    "electron": "45.8.2",
     "electron-builder": "^25.0.0",
     "resedit": "^1.7.2"
   },

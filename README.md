@@ -81,12 +81,13 @@ Not supported: Apple Lossless (ALAC) `.m4a` files, and videos whose audio is AC3
 
 ## Build From Source
 
-**Requirements:** Node.js 18+
+**Requirements:** Node.js 22.12+ (Node 24 LTS recommended)
 
 ```bash
 git clone https://github.com/Mootness/ez-soundboard.git
 cd ez-soundboard
-npm install
+npm ci
+npm test                 # Local regression tests, no audio hardware needed
 npm start                # Run in development
 npm run build            # Installer → dist/EZ-Soundboard-Setup-<version>.exe
 npm run build:portable   # Single portable .exe that keeps its data next to itself
