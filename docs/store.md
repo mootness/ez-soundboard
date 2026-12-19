@@ -1,0 +1,64 @@
+# Private Microsoft Store release
+
+This branch keeps Electron and the standalone GitHub release separate from a Windows desktop MSIX. The Store build includes local playback, keyboard shortcuts, optional global hotkeys, Monitor, mic mixing and the tray. It works without a virtual cable. Voice chat routing requires an existing compatible audio path.
+
+## Test before opening Partner Center
+
+Use Windows x64, Node.js 22.12 or newer (Node 24 recommended), and a Windows SDK with x64 MakeAppx for the last command. The project pins Electron in the lockfile.
+
+```powershell
+git clone --branch feature/microsoft-store https://github.com/mootness/ez-soundboard.git
+cd ez-soundboard
+npm ci
+npm test
+npm run test:smoke
+npm run build:store:preview
+```
+
+- **Unit and package tests** cover microphone races, routing, identity validation, capability declarations and the application archive.
+- **Electron smoke test** runs both the development preview and the Store ASAR payload with temporary profiles, a generated WAV, synthetic audio devices and muted output. It registers and releases Ctrl+Alt+Shift+F24 briefly. It does not install anything.
+- **Preview MSIX** appears in `dist/store` with `PREVIEW` in the filename. Its identity is artificial. Use it only for build inspection. Never install, submit or share it as the release.
+
+For interactive testing, quit the standalone app from the tray so it releases its shortcuts. Run `npm run start:store`. The preview uses `%APPDATA%\EZ Soundboard Store Preview`. The installed Store app uses a separate `EZ Soundboard Store` profile, which Windows may redirect into the package's per-user storage. Each starts with a blank board. Keep a backup of the standalone board and leave its original files in place. There is no automatic migration. The regular `npm start` uses the standalone data folder.
+
+## Check the audio before submission
+
+| Test | Expected result |
+| --- | --- |
+| No cable, Mic off | Add a local WAV or MP3. Click its tile, stop it, change volume and try Test sound. Default playback works. |
+| Global shortcuts | Bind an unused combination and enable Global hotkeys. Try it with another app focused, in the tray and in the target game. Test a conflict and confirm a clear warning. Quit and confirm the key is released. |
+| Optional VB-CABLE | Set Output to CABLE Input, Monitor to headphones, Discord input to CABLE Output and Discord playback to headphones. In a private test call check clips, a physical mic, both together and Monitor volume. Monitor should carry clips only. |
+| Mic control | Verify Windows denial, mute during startup, tray mute and quit. Stop All leaves the mic unchanged. Switching Output stops capture. Re-enable only after confirming the destination. |
+| Device recovery | Disconnect a selected device, sleep and resume, then restart with the saved Output missing. Check that Mic stays off when routing cannot be established. Reconnect and select devices again. |
+| Installed package | Repeat on a clean standard account using the private Store install. Exercise update, uninstall and reinstall with Windows security features enabled. Confirm that the standalone board stays intact. |
+
+The preview does not establish Store certification, actual in-game behavior or compatibility with a particular driver. Test on each intended Windows version and actual audio hardware.
+
+## Build with a reserved product
+
+1. In [Partner Center](https://partner.microsoft.com/dashboard), create the Windows app for MSIX distribution and reserve the display name. If EZ Soundboard is unavailable, review the name and artwork before submitting.
+2. Copy the three exact values from [Product identity](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details). The identity name differs from the listing name. Keep the publisher prefix `CN=`. Use the same PowerShell session for the following commands.
+
+```powershell
+$env:STORE_IDENTITY_NAME = Read-Host 'Package/Identity/Name'
+$env:STORE_PUBLISHER = Read-Host 'Package/Identity/Publisher'
+$env:STORE_PUBLISHER_DISPLAY_NAME = Read-Host 'Package/Properties/PublisherDisplayName'
+npm run build:store
+```
+
+If the reserved display name differs, set `$env:STORE_DISPLAY_NAME` to its exact value before building. The build checks for missing values and the known preview identity. Only Partner Center can confirm the supplied values actually belong to the reservation. Keep identity settings outside version control. No account password, API token, signing key or tester address is needed by the build.
+
+The MSIX under `dist/store` with no preview suffix is the submission candidate. Verify its identity, version, x64 architecture and package contents. MakeAppx validates and packages the manifest. It does not submit, install or certify the app. The [Store handles signing for distribution](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). Retain your build records and review any validation or certification messages.
+
+## Keep the release private
+
+1. Choose **Private audience** on the first submission. Create a known user group with your own and the testers’ personal Microsoft accounts. Set the price to **Free** for the friend test. Keep automatic public release off. Once a product is published to a public audience it cannot return to private. An unlisted public link is insufficient for invite-only distribution. See [Microsoft's visibility options](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options).
+2. Complete the age rating, markets, support details and Store listing. Use screenshots of this build with sample tiles and no personal data. Review the [privacy policy](privacy.md) and provide a stable, publicly accessible URL for the approved text. Verify it while signed out. Review the [submission notes](submission.md) and current [Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies), especially driver dependencies, updates and privacy.
+3. Upload the real MSIX, explain full trust and optional routing, address validation findings and submit for review. Private distribution still goes through Microsoft. The GitHub repository and this branch remain public.
+4. After approval, use the authenticated private listing link from Partner Center. Each tester signs into the Store with the personal account in the group. Check access from an invited account and an account outside the group before expanding the test.
+
+## How updates stay separate
+
+The SDK build stages the pinned x64 Electron runtime, the branded executable, derived logos, [the manifest](../store/AppxManifest.xml) and an allowlisted [application archive](../scripts/store-app.cjs). It omits the GitHub updater module, updater UI script, dependency tree, installer and driver files. Store mode suppresses external update actions and donation links.
+
+Increment `storeVersion` in `package.json` for each new submission and keep the [fourth version component at zero](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/package-version-numbering?pivots=store-installer-msix). The build appends it automatically. Retain the same identity and private audience for updates. Leave the GitHub release, NSIS publishing script, updater feed and tags alone.

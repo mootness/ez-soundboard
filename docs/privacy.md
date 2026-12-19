@@ -1,0 +1,29 @@
+# EZ Soundboard privacy policy
+
+This policy applies to the Microsoft Store edition of EZ Soundboard for Windows.
+
+## Audio and your microphone
+
+EZ Soundboard plays files you choose. It reads their contents locally for playback and optional loudness measurement. Files stay where you put them. If you choose a cloud-synced folder or a mapped drive, Windows or the storage provider may transfer data to open or sync the files.
+
+The app lists Windows audio devices so you can choose Output, Monitor and a microphone. Mic starts off on a new board. When enabled, the app processes your voice in memory and sends it to Output with the clips. Monitor receives clips only. The app does not save a microphone recording.
+
+**Mic can stay live while the app is in the tray.** A saved mic setting can resume when you reopen the app with an available, explicitly selected Output. Click Mic or use the tray menu to mute or quit. Stop All stops clips only. You can also control desktop microphone access in Windows privacy settings.
+
+If another app listens to your selected output through a virtual audio device, it can record or transmit your clips and voice under its own settings and privacy policy. Check the destination before enabling Mic or joining a call.
+
+## Settings and shortcuts
+
+The app saves your board, labels, file paths, shortcut assignments, device identifiers, audio preferences, loudness measurements and window preferences in your Windows user profile. It keeps a backup of the board and can retain damaged copies for recovery. Electron also maintains local browser storage and caches. Windows account and folder permissions protect these files. EZ Soundboard does not add separate encryption.
+
+When you enable global hotkeys, the app registers your chosen shortcuts with Windows. They may take priority while another program is active. The app does not record your general typing. Disable Global hotkeys or quit to release them. Audio setup reads the Windows communications volume setting to explain changes in playback volume.
+
+## Data sharing and control
+
+The Store edition has no account, advertising, analytics service or GitHub update check. The app does not send your audio, board or diagnostics to its developer. Windows and Microsoft Store services, including installation, diagnostics and updates, operate under their own settings.
+
+Help → Copy Diagnostic Info places app version, hotkey status and administrator status on the Windows clipboard. Clipboard history or sync may retain that information. Review it before sharing.
+
+You can review, change and remove tiles and shortcuts in the app. Removing a tile leaves the original file in place. To remove local settings and backups, quit from the tray, back up any board you wish to keep and use Reset if available in Windows Installed apps or uninstall the Store app. Check for any remaining EZ Soundboard Store profile files before disposing of the PC. Keep your original media and any separate backups under your own control.
+
+For support or privacy questions, use the [EZ Soundboard issue tracker](https://github.com/mootness/ez-soundboard/issues). Issues are public. Leave out personal information, audio, local paths and private account details.
