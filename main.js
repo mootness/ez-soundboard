@@ -6,11 +6,14 @@ const { pathToFileURL } = require('node:url')
 
 // Store builds carry this marker even before Windows installs the package.
 // Keep the GitHub updater and its dependencies entirely out of the MSIX.
-const isStore = process.windowsStore === true || require('./package.json').distribution === 'store'
+const pkg = require('./package.json')
+const preview = !app.isPackaged && process.argv.includes('--store-preview')
+const isStore = preview || process.windowsStore === true || pkg.distribution === 'store'
+const storeVersion = preview ? pkg.storeVersion : pkg.version
 const updater = isStore ? null : require('./updater')
 const smokeTest = !app.isPackaged && process.env.EZ_SMOKE_TEST === '1'
 if (isStore) {
-  const profile = path.join(app.getPath('appData'), 'EZ Soundboard Store')
+  const profile = path.join(app.getPath('appData'), preview ? 'EZ Soundboard Store Preview' : 'EZ Soundboard Store')
   fs.mkdirSync(profile, { recursive: true })
   app.setPath('userData', profile)
   app.setPath('sessionData', profile)
@@ -197,6 +200,10 @@ function createWindow() {
     const audioOnly = permission === 'media' && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
     respond(isBoard(contents) && details.isMainFrame && (audioOnly || permission === 'speaker-selection'))
   })
+  if (preview) {
+    mainWindow.on('page-title-updated', event => event.preventDefault())
+    mainWindow.setTitle('EZ Soundboard — Store development preview')
+  }
   mainWindow.loadURL(boardURL)
 
   // Closing the window asks whether to keep the app running in the tray (hotkeys and the mic
@@ -602,7 +609,7 @@ function createAppMenu() {
           click: () => {
             const hotkeys = hotkeyDiagnostics()
             clipboard.writeText(updater ? updater.diagnosticInfo(hotkeys) :
-              [`EZ Soundboard ${app.getVersion()} (Microsoft Store)`, ...hotkeys].join('\n'))
+              [`EZ Soundboard ${storeVersion} (Microsoft Store${preview ? ' preview' : ''})`, ...hotkeys].join('\n'))
             mainWindow?.webContents.send('show-info', 'Diagnostic info copied — paste it into your message')
           }
         },
@@ -623,9 +630,8 @@ function createAppMenu() {
 
 // Single instance — a second copy (e.g. launched again while hidden in the tray) couldn't
 // register the global hotkeys and would race the first one writing the config file.
-// Packaged builds only: `npm start` shares the installed app's data folder and should still
-// launch while the installed app is running.
-if (app.isPackaged && !app.requestSingleInstanceLock()) {
+// Also protect the separate profile used by the development preview.
+if ((app.isPackaged || preview) && !app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   // e.g. opened from the Start menu while it's in the tray: bring the window back

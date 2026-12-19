@@ -12,6 +12,7 @@
     "test": "node --test",
     "test:smoke": "node scripts/smoke.cjs",
     "start": "electron .",
+    "start:store": "electron . --store-preview",
     "build": "electron-builder --win",
     "build:store:preview": "node scripts/build-store.cjs --preview",
     "build:store": "node scripts/build-store.cjs",

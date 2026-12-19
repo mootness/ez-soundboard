@@ -10,12 +10,15 @@ async function run() {
   const temp = fs.mkdtempSync(path.join(dist, 'smoke-'))
   const archive = path.join(temp, 'app.asar')
   await archiveApp(temp, archive)
-  const result = spawnSync(require('electron'), [path.join(__dirname, 'smoke-window.cjs'), temp], {
-    stdio: 'inherit', windowsHide: true, timeout: 45000
-  })
-  if (result.error) throw result.error
-  if (result.status !== 0 || !fs.existsSync(path.join(temp, 'passed'))) {
-    throw new Error('Electron smoke test failed')
+  for (const mode of ['--store-preview', '--store-archive']) {
+    console.log('Testing ' + mode.slice(2))
+    const result = spawnSync(require('electron'), [path.join(__dirname, 'smoke-window.cjs'), temp, mode], {
+      stdio: 'inherit', windowsHide: true, timeout: 45000
+    })
+    if (result.error) throw result.error
+    if (result.status !== 0 || !fs.existsSync(path.join(temp, mode + '-passed'))) {
+      throw new Error('Electron smoke test failed')
+    }
   }
   if (path.dirname(temp) === dist && path.basename(temp).startsWith('smoke-')) {
     fs.rmSync(temp, { recursive: true, maxRetries: 5, retryDelay: 300 })
