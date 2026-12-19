@@ -5,6 +5,7 @@
   "author": "mootness",
   "main": "main.js",
   "scripts": {
+    "test": "node --test",
     "start": "electron .",
     "build": "electron-builder --win",
     "build:portable": "electron-builder --win portable",
