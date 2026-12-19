@@ -16,10 +16,13 @@ async function archiveApp(work, destination) {
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(__dirname, '..', file), target)
   }
-  const { name, version, main, author, build: { productName } } = pkg
+  const { name, storeVersion: version, main, author, build: { productName } } = pkg
   fs.writeFileSync(path.join(dir, 'package.json'),
     JSON.stringify({ name, version, main, author, productName, distribution: 'store' }))
-  await asar.createPackage(dir, destination)
+  // asar 3 returns the output stream at end(). Wait for Windows to release
+  // the file before MakeAppx opens it for exclusive reading.
+  const output = await asar.createPackage(dir, destination)
+  if (output) await require('node:stream/promises').finished(output)
 }
 
 module.exports = { archiveApp }

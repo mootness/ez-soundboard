@@ -13,12 +13,15 @@ exports.default = async function brandExe(context) {
   const { appInfo } = context.packager
   const exePath = path.join(context.appOutDir, `${appInfo.productFilename}.exe`)
 
+  const iconPath = await context.packager.getIconPath()
+  brandExecutable(exePath, appInfo, fs.readFileSync(iconPath))
+}
+
+function brandExecutable(exePath, appInfo, ico) {
   const exe = ResEdit.NtExecutable.from(fs.readFileSync(exePath))
   const res = ResEdit.NtExecutableResource.from(exe)
 
-  // The .ico electron-builder generated from build.win.icon (the same one the installer uses)
-  const iconPath = await context.packager.getIconPath()
-  const icons = ResEdit.Data.IconFile.from(fs.readFileSync(iconPath)).icons.map(icon => icon.data)
+  const icons = ResEdit.Data.IconFile.from(ico).icons.map(icon => icon.data)
   for (const group of ResEdit.Resource.IconGroupEntry.fromEntries(res.entries)) {
     ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, icons)
   }
@@ -42,3 +45,5 @@ exports.default = async function brandExe(context) {
   res.outputResource(exe)
   fs.writeFileSync(exePath, Buffer.from(exe.generate()))
 }
+
+exports.brandExecutable = brandExecutable
