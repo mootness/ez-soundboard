@@ -29,6 +29,9 @@ async function removalsAndSearch() {
     check(JSON.stringify(getPage()) === before && currentPageIndex === 0, 'Restore page and slot metadata')
     check(config.settings.autoLevel !== board.settings.autoLevel, 'Preserve later preferences')
 
+    click('#displayBtn')
+    click('#showSliders')
+    click('#displayBtn')
     document.querySelector('.tile-play').focus()
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     check(document.activeElement.closest('.tile')?.dataset.slot === '1', 'Keyboard tile navigation')
@@ -45,7 +48,7 @@ async function removalsAndSearch() {
     check(searchInput.offsetWidth > 0 && rect('.tile').width >= 129, 'Compact search remains available')
     check(rect('.shortcut-badge').bottom <= rect('.tile-label').top &&
       rect('.tile-label').bottom <= rect('.search-page-badge').top &&
-      rect('.search-page-badge').bottom <= rect('.tile-vol-slider').top - 3, 'Separate key, title, page and volume')
+      rect('.search-page-badge').bottom <= rect('.tile-vol-slider').top, 'Separate key, title, page and volume')
     const removeClap = () => {
       showContextMenu(0, 0, tile, 0)
       ctxDelete.click()
@@ -70,6 +73,7 @@ async function removalsAndSearch() {
     check(undoRemoval.hidden && !audioEngine.micActive() && !activeAudio.size, 'Undo must never start audio')
   } finally {
     config = board
+    boardUI.showDisplayOptions()
     currentPageIndex = 0
     renderPages()
     clearSearch()

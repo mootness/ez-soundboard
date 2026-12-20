@@ -6,7 +6,7 @@ const pkg = require('../package.json')
 // A minimal, explicit payload. Only the standalone edition ships electron-updater.
 const files = [
   'main.js', 'preload.js', 'board-backup.js', 'board-menu.js',
-  'renderer/index.html', 'renderer/styles.css',
+  'renderer/index.html', 'renderer/styles.css', 'renderer/board-ui.js',
   'renderer/audio.js', 'renderer/discord-setup.js', 'renderer/app.js', 'assets/icon.png', 'LICENSE'
 ]
 

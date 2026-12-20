@@ -56,6 +56,7 @@ test('Store archive has the explicit distribution marker and only the ZIP runtim
   const names = asar.listPackage(archive).join('\n')
   assert.match(names, /main\.js/)
   assert.match(names, /discord-setup\.js/)
+  assert.match(names, /board-ui\.js/)
   assert.doesNotMatch(names, /updat|\.exe|\.sys|\.yml/i)
   const modules = asar.listPackage(archive).map(entry => entry.split(path.sep))
     .filter(parts => parts[1] === 'node_modules' && parts.length === 3)

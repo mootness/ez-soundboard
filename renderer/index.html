@@ -9,79 +9,109 @@
 </head>
 <body>
 
-  <!-- Header -->
   <header class="app-header">
-    <div class="header-left">
-      <span class="app-title">&#127932; EZ Soundboard</span>
-    </div>
     <div class="header-center">
-      <div class="master-volume" title="Clip volume on Output and Monitor">
-        <label for="masterVolume">Master</label>
-        <input type="range" id="masterVolume" min="0" max="200" value="100" />
-        <span id="masterVolumeValue">100%</span>
-      </div>
-      <div class="master-volume" id="monitorVolumeGroup" title="Clip volume on Monitor only">
-        <label for="monitorVolume">Monitor</label>
-        <input type="range" id="monitorVolume" min="0" max="200" value="100" />
-        <span id="monitorVolumeValue">100%</span>
-      </div>
+      <button id="routeBtn" class="route" popovertarget="devicePanel" title="Choose Output and Monitor">
+        <span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="route-copy">
+          <span id="micStatus" role="status" aria-live="polite"></span>
+          <span id="outputStatus">Default output</span>
+          <span id="monitorStatus">Monitor off</span>
+        </span>
+        <span data-icon="down"></span>
+      </button>
     </div>
     <div class="header-right">
-      <button id="importFolderBtn" class="btn btn-secondary" title="Import all audio from a folder">
-        &#128193;<span class="btn-text"> Import Folder</span>
+      <button id="helpBtn" class="btn btn-secondary" title="Audio setup and help">
+        <span data-icon="settings"></span>Audio setup
       </button>
-      <button id="micBtn" class="btn btn-secondary" aria-pressed="false" aria-label="Enable microphone" title="Send your microphone to Output" disabled>
-        <span aria-hidden="true">&#127908;</span> <span id="micLabel">Mic off</span>
+      <button id="micBtn" class="btn btn-secondary" aria-pressed="false" aria-label="Enable microphone" disabled>
+        <span data-icon="micOff"></span><span id="micLabel">Mic off</span>
       </button>
       <button id="stopAllBtn" class="btn btn-danger" title="Stop all clips. Mic stays on until you mute it.">
-        &#9632; Stop Clips
+        <span data-icon="stop"></span>Stop Clips
       </button>
-      <button id="helpBtn" class="btn btn-secondary btn-icon" aria-label="Audio setup and help" title="Audio setup &amp; help">?</button>
     </div>
   </header>
 
-  <!-- Toolbar -->
-  <div class="toolbar">
-    <div class="toolbar-left">
-      <div class="search-wrap">
-        <span class="search-icon">&#128269;</span>
-        <input type="text" id="searchInput" aria-label="Search tiles on all pages" placeholder="Search tiles…" autocomplete="off" spellcheck="false" />
-        <button id="searchClearBtn" class="search-clear hidden" title="Clear search">&#10005;</button>
-      </div>
+  <div class="mixer">
+    <div class="master-volume" title="Clip volume on Output and Monitor">
+      <label for="masterVolume"><span data-icon="volume"></span>Clip volume</label>
+      <input type="range" id="masterVolume" min="0" max="200" value="100" />
+      <output id="masterVolumeValue" for="masterVolume">100%</output>
     </div>
-    <div class="toolbar-right">
-      <button id="globalHotkeysBtn" class="toggle-btn" aria-pressed="false" title="Global hotkeys: when on, tile shortcuts also work while other apps (like games) are focused. Keys you bind are then captured in every app, so combos like Alt+1 are safest.">&#9000; Global hotkeys</button>
-      <div class="size-toggle" title="Tile grid size">
-        <button class="size-btn" data-size="small"  title="Small — 25 tiles">S</button>
-        <button class="size-btn active" data-size="medium" title="Medium — 20 tiles">M</button>
-        <button class="size-btn" data-size="large"  title="Large — 12 tiles">L</button>
-      </div>
+    <div class="master-volume" id="monitorVolumeGroup" title="Adjust local clip volume without changing Output">
+      <label for="monitorVolume"><span data-icon="phones"></span>Monitor</label>
+      <input type="range" id="monitorVolume" min="0" max="200" value="100" />
+      <output id="monitorVolumeValue" for="monitorVolume">100%</output>
+      <button id="chooseMonitor" popovertarget="devicePanel">Choose device</button>
+    </div>
+  </div>
+
+  <nav class="toolbar" aria-label="Soundboard">
+    <button id="pageBtn" class="btn btn-secondary" popovertarget="pagePanel" title="Switch or manage pages">
+      <span data-icon="pages"></span><span id="pageName">Page 1</span><span data-icon="down"></span>
+    </button>
+    <div class="search-wrap">
+      <span data-icon="search"></span>
+      <input type="text" id="searchInput" aria-label="Search tiles on all pages" placeholder="Search all pages" autocomplete="off" spellcheck="false" />
+      <button id="searchClearBtn" class="search-clear hidden" aria-label="Clear search" title="Clear search"><span data-icon="close"></span></button>
+    </div>
+    <button id="globalHotkeysBtn" class="btn btn-secondary" aria-pressed="false">
+      <span data-icon="keys"></span><span id="keyScope">App only</span>
+    </button>
+    <button id="displayBtn" class="btn btn-secondary" popovertarget="displayPanel" aria-label="Display preferences" title="Display preferences">
+      <span data-icon="display"></span><span class="wide-label">Display</span>
+    </button>
+    <button id="addBtn" class="btn btn-primary" popovertarget="addPanel" title="Add clips, a folder or a page">
+      <span data-icon="plus"></span>Add
+    </button>
+
+    <div class="panel" popover id="pagePanel" aria-label="Manage pages">
+      <h3>Pages</h3>
+      <div class="page-tabs" id="pageTabs"></div>
+      <button class="panel-action page-tab-add"><span data-icon="plus"></span>New page</button>
+    </div>
+    <div class="panel" popover id="devicePanel" aria-label="Audio routing">
+      <h3>Audio routing</h3>
       <div class="audio-device-group">
         <div class="audio-device-row">
-          <label for="audioOutputSelect" class="audio-device-label">&#128266; Output</label>
+          <label for="audioOutputSelect" class="audio-device-label"><span data-icon="volume"></span>Output</label>
           <select id="audioOutputSelect" class="audio-output-select" title="Output for clips and optional microphone">
             <option value="">Default</option>
           </select>
         </div>
         <div class="audio-device-row">
-          <label for="audioMonitorSelect" class="audio-device-label">&#127911; Monitor</label>
+          <label for="audioMonitorSelect" class="audio-device-label"><span data-icon="phones"></span>Monitor</label>
           <select id="audioMonitorSelect" class="audio-output-select" title="Optional second device for clips only">
             <option value="">Off</option>
           </select>
         </div>
       </div>
+      <p>Monitor plays a local copy of clips only. Changing Output turns Mic off.</p>
     </div>
-  </div>
+    <div class="panel" popover id="displayPanel" aria-label="Display preferences">
+      <h3>Tile size</h3>
+      <div class="size-toggle" role="group" aria-label="Tile size">
+        <button class="size-btn" data-size="small" title="Small — 25 slots">Small</button>
+        <button class="size-btn" data-size="medium" title="Medium — 20 slots">Medium</button>
+        <button class="size-btn" data-size="large" title="Large — 12 slots">Large</button>
+      </div>
+      <label><input type="checkbox" id="showSliders" />Show clip volume sliders</label>
+      <label><input type="checkbox" id="fullColors" />Use full tile colors</label>
+      <label><input type="checkbox" id="emptySlots" />Show all empty slots</label>
+    </div>
+    <div class="panel" popover id="addPanel" aria-label="Add to soundboard">
+      <button class="panel-action" id="addClipBtn"><span data-icon="note"></span>Add clip…</button>
+      <button class="panel-action" id="importFolderBtn"><span data-icon="folder"></span>Import folder…</button>
+      <button class="panel-action" id="newPageBtn"><span data-icon="pages"></span>New page</button>
+    </div>
+  </nav>
 
   <div id="routeWarning" hidden>
     <span id="routeMessage" role="alert"></span>
     <button id="reviewRoute" class="btn btn-secondary btn-sm">Audio setup</button>
   </div>
-
-  <!-- Page tabs -->
-  <nav class="page-tabs" id="pageTabs">
-    <!-- Rendered by JS -->
-  </nav>
 
   <!-- Tile grid -->
   <main class="tile-grid" id="tileGrid">
@@ -97,34 +127,38 @@
 
   <!-- Info bar -->
   <footer class="info-bar">
-    <span id="micStatus" role="status" aria-live="polite"></span>
-    <span id="outputStatus"></span>
+    <button id="playingBtn" popovertarget="playingPanel" disabled>
+      <span data-icon="wave"></span><span id="playingCount" role="status">No clips playing</span>
+    </button>
     <span id="infoText" role="status">Ready</span>
     <button id="undoRemoval" class="guide-link" hidden>Undo removal</button>
-    <span id="shortcutHint">Right-click a tile to assign a shortcut key</span>
     <button id="guideLaunch" class="guide-link" title="Set up Discord with an existing VB-CABLE device" disabled>Set up Discord</button>
+    <div class="panel" id="playingPanel" popover aria-label="Clips playing across all pages">
+      <h3>Playing now</h3>
+      <div id="playingList"></div>
+    </div>
   </footer>
 
   <!-- Custom context menu -->
   <div id="contextMenu" class="context-menu hidden">
     <div class="context-menu-section" id="ctxTileName"></div>
     <div class="context-divider"></div>
-    <button class="context-item" id="ctxRename">&#9998; Rename label</button>
-    <button class="context-item" id="ctxSetShortcut">&#9000; Set shortcut key</button>
-    <button class="context-item" id="ctxChangeFile">&#127925; Change audio file</button>
+    <button class="context-item" id="ctxRename"><span data-icon="pencil"></span> Rename label</button>
+    <button class="context-item" id="ctxSetShortcut"><span data-icon="keys"></span> Set shortcut key</button>
+    <button class="context-item" id="ctxChangeFile"><span data-icon="note"></span> Change audio file</button>
     <div class="context-item context-volume">
-      <span>&#128266;<span class="ctx-label-text"> Volume</span></span>
+      <span><span data-icon="volume"></span><span class="ctx-label-text"> Volume</span></span>
       <input type="range" id="ctxVolume" aria-label="Tile volume" min="0" max="200" value="100" />
       <span id="ctxVolumeValue">100%</span>
       <span class="ctx-level-info" id="ctxLevelInfo"></span>
     </div>
     <div class="context-item context-colors">
-      <span>&#127912;<span class="ctx-label-text"> Color</span></span>
+      <span><span data-icon="palette"></span><span class="ctx-label-text"> Color</span></span>
       <div class="color-swatches" id="colorSwatches"></div>
     </div>
     <div class="context-divider"></div>
-    <button class="context-item" id="ctxShowInFolder">&#128194; Show in folder</button>
-    <button class="context-item context-danger" id="ctxDelete">&#128465; Remove tile…</button>
+    <button class="context-item" id="ctxShowInFolder"><span data-icon="folder"></span> Show in folder</button>
+    <button class="context-item context-danger" id="ctxDelete"><span data-icon="trash"></span> Remove tile…</button>
   </div>
 
   <dialog id="removeDialog" class="modal" aria-labelledby="removeTitle" aria-describedby="removeDetails">
@@ -181,7 +215,7 @@
   <dialog id="helpModal" class="modal-overlay hidden" aria-labelledby="setupHeading">
     <div class="modal modal-wide setup-modal">
       <div class="setup-heading">
-        <h3 id="setupHeading">&#127911; Audio setup</h3>
+        <h3 id="setupHeading"><span data-icon="phones"></span> Audio setup</h3>
         <button id="guideFromSetup" class="btn btn-secondary btn-sm">Set up Discord…</button>
       </div>
       <div class="help-section" id="setupDevices">
@@ -191,7 +225,7 @@
       <div class="setup-checks" id="setupChecks"><!-- Rendered by JS --></div>
 
       <div class="help-section setup-section">
-        <div class="help-step-title">&#127908; Your voice</div>
+        <div class="help-step-title"><span data-icon="mic"></span> Your voice</div>
         <label class="setup-toggle"><input type="checkbox" id="micEnabled" disabled /> Mix my microphone into Output</label>
         <label class="setup-toggle"><input type="checkbox" id="micRemember" aria-describedby="micRememberNote" disabled /> Remember microphone state</label>
         <p id="micRememberNote" class="setup-note">Off by default. If you leave Mic on, it can start automatically next time only with the same selected Output device.</p>
@@ -213,7 +247,7 @@
       </div>
 
       <div class="help-section setup-section">
-        <div class="help-step-title">&#128266; Volume</div>
+        <div class="help-step-title"><span data-icon="volume"></span> Volume</div>
         <label class="setup-toggle"><input type="checkbox" id="autoLevel" checked /> Even out clip volumes (auto-level)</label>
         <p class="setup-note">Each clip is measured once and played at the same loudness. Tile and master volumes go up to 200% on top of that, and a limiter stops loud settings from distorting.</p>
         <div class="setup-row">
@@ -314,6 +348,7 @@
 
   <script src="audio.js"></script>
   <script src="discord-setup.js"></script>
+  <script src="board-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

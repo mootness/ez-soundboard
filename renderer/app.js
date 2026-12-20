@@ -213,6 +213,7 @@ async function saveConfig() {
 
 // ── Render: Pages ─────────────────────────────
 function renderPages() {
+  boardUI.setPageName()
   pageTabs.innerHTML = ''
 
   config.pages.forEach((page, idx) => {
@@ -239,11 +240,22 @@ function renderPages() {
 
     tab.appendChild(nameEl)
 
+    const renameBtn = document.createElement('button')
+    renameBtn.className = 'tab-rename'
+    renameBtn.title = 'Rename “' + page.name + '”'
+    renameBtn.setAttribute('aria-label', renameBtn.title)
+    renameBtn.appendChild(boardUI.icon('pencil'))
+    renameBtn.addEventListener('click', e => {
+      e.stopPropagation()
+      showRenameModal(page, 'name')
+    })
+    tab.appendChild(renameBtn)
+
     // A page is removed from the saved board, not just closed like a tab.
     if (config.pages.length > 1) {
       const closeBtn = document.createElement('button')
       closeBtn.className = 'tab-close'
-      closeBtn.textContent = '🗑'
+      closeBtn.appendChild(boardUI.icon('trash'))
       closeBtn.title = 'Remove page “' + page.name + '”…'
       closeBtn.setAttribute('aria-label', closeBtn.title)
       closeBtn.addEventListener('click', (e) => {
@@ -254,37 +266,32 @@ function renderPages() {
     }
 
     tab.addEventListener('click', () => {
-      // Replacing the tab after the first click loses the double-click target.
-      if (currentPageIndex === idx) return
       currentPageIndex = idx
+      boardUI.setPageName()
+      boardUI.closePanels()
       const old = pageTabs.querySelector('.active')
       old?.classList.remove('active')
       old?.querySelector('.tab-name').setAttribute('aria-current', 'false')
       tab.classList.add('active')
       nameEl.setAttribute('aria-current', 'true')
-      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      renderTiles()
+      clearSearch()
+      tileGrid.scrollTop = 0
+      document.getElementById('pageBtn').focus()
     })
 
     pageTabs.appendChild(tab)
   })
-
-  // Add page button
-  const addBtn = document.createElement('button')
-  addBtn.className = 'page-tab-add'
-  addBtn.textContent = '+ Add Page'
-  addBtn.addEventListener('click', addPage)
-  pageTabs.appendChild(addBtn)
-  pageTabs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 function addPage() {
+  boardUI.closePanels()
   const n = config.pages.length + 1
   config.pages.push({ id: generateId(), name: `Page ${n}`, tiles: [] })
   currentPageIndex = config.pages.length - 1
   saveConfig()
   renderPages()
-  renderTiles()
+  clearSearch()
+  tileGrid.scrollTop = 0
 }
 
 // Keep only removed objects in memory. Whole-board snapshots could roll back
@@ -294,6 +301,7 @@ let pendingRemoval = null
 
 function requestRemoval(page, tile = null) {
   if (removeDialog.open || (!tile && config.pages.length <= 1)) return
+  boardUI.closePanels()
   pendingRemoval = { page, tile }
   const count = page.tiles.length
   document.getElementById('removeTitle').textContent = tile ? 'Remove tile?' : 'Remove page?'
@@ -348,7 +356,7 @@ document.getElementById('removeConfirm').addEventListener('click', () => {
   renderTiles()
   setInfo(tile ? 'Tile removed' : 'Page removed')
   if (searchQuery) searchInput.focus()
-  else pageTabs.querySelector('.active .tab-name')?.focus()
+  else document.getElementById('pageBtn')?.focus()
 })
 
 undoRemoval.addEventListener('click', () => {
@@ -389,7 +397,7 @@ undoRemoval.addEventListener('click', () => {
   clearSearch()
   renderPages()
   saveConfig()
-  const restored = tile ? tileGrid.children[tile.slot]?.querySelector('.tile-play') : pageTabs.querySelector('.active .tab-name')
+  const restored = tile ? tileGrid.children[tile.slot]?.querySelector('.tile-play') : document.getElementById('pageBtn')
   restored?.focus()
   setInfo([tile ? 'Tile restored' : 'Page restored', ...notes].join('. '))
 })
@@ -397,6 +405,7 @@ undoRemoval.addEventListener('click', () => {
 // ── Render: Tiles ─────────────────────────────
 function renderTiles() {
   tileGrid.innerHTML = ''
+  tileGrid.classList.remove('dropping')
   if (searchQuery) {
     renderSearchResults()
     setKeyboardTile(tileGrid.firstElementChild)
@@ -414,6 +423,7 @@ function renderTiles() {
     const el = tile ? buildTileEl(tile, slot) : buildEmptyTileEl(slot)
     tileGrid.appendChild(el)
   }
+  tileGrid.querySelector('.tile-empty')?.classList.add('add-clip')
   setKeyboardTile(tileGrid.firstElementChild)
 }
 
@@ -485,7 +495,27 @@ function buildTileEl(tile, slot, pageIdx = currentPageIndex) {
   })
   el.appendChild(label)
 
-  // Per-tile volume slider (always visible at bottom)
+  const options = document.createElement('button')
+  options.className = 'tile-options'
+  options.title = 'Clip options (F2)'
+  options.setAttribute('aria-label', 'Options for ' + label.textContent)
+  options.appendChild(boardUI.icon('more'))
+  options.addEventListener('click', e => {
+    e.stopPropagation()
+    const rect = options.getBoundingClientRect()
+    showContextMenu(rect.left, rect.bottom, tile, pageIdx)
+    if (!e.detail) ctxRename.focus()
+  })
+  el.appendChild(options)
+
+  const state = document.createElement('span')
+  state.className = 'play-state'
+  state.setAttribute('aria-hidden', 'true')
+  state.append(boardUI.icon('play'), boardUI.icon('stop'), document.createElement('span'))
+  state.lastChild.textContent = activeAudio.has(tile.id) ? 'Playing' : 'Play'
+  el.appendChild(state)
+
+  // Display controls visibility. The editor always offers precise gain control.
   const volSlider = document.createElement('input')
   volSlider.type = 'range'
   volSlider.className = 'tile-vol-slider'
@@ -494,6 +524,7 @@ function buildTileEl(tile, slot, pageIdx = currentPageIndex) {
   volSlider.min = 0
   volSlider.max = 200
   volSlider.value = Math.round((tile.volume ?? 1.0) * 100)
+  boardUI.updateRange(volSlider)
   volSlider.title = `Volume: ${volSlider.value}%`
   // Prevent slider interaction from triggering tile play or tile drag
   volSlider.addEventListener('click',     e => e.stopPropagation())
@@ -508,6 +539,7 @@ function buildTileEl(tile, slot, pageIdx = currentPageIndex) {
     // Keep context menu in sync if open for this tile
     if (ctxTileId === tile.id) {
       ctxVolume.value = volSlider.value
+      boardUI.updateRange(ctxVolume)
       ctxVolumeValue.textContent = volSlider.value + '%'
     }
   })
@@ -588,14 +620,12 @@ function buildEmptyTileEl(slot) {
   el.setAttribute('aria-label', 'Add clip to slot ' + (slot + 1))
   el.dataset.slot = slot
 
-  const icon = document.createElement('div')
-  icon.className = 'empty-icon'
-  icon.textContent = '+'
-  el.appendChild(icon)
+  el.appendChild(boardUI.icon('plus'))
 
   const lbl = document.createElement('div')
   lbl.className = 'empty-label'
-  lbl.textContent = 'Click or drop'
+  lbl.textContent = 'Add clip'
+  el.title = 'Add a clip or drop an audio file here'
   el.appendChild(lbl)
 
   el.addEventListener('click', () => assignTileViaFilePicker(slot))
@@ -636,7 +666,7 @@ function setKeyboardTile(selected) {
   function update(tile, index) {
     if (!tile) return
     if (tile.matches('.tile-empty')) tile.tabIndex = index
-    for (const control of tile.querySelectorAll('button, input')) control.tabIndex = index
+    for (const control of tile.querySelectorAll('.tile-play, .tile-vol-slider')) control.tabIndex = index
   }
   update(keyboardTile, -1)
   update(selected, 0)
@@ -656,21 +686,33 @@ tileGrid.addEventListener('keydown', e => {
   for (let i = 0; next && i < Math.abs(step); i++) {
     next = step < 0 ? next.previousElementSibling : next.nextElementSibling
   }
+  while (next && getComputedStyle(next).visibility === 'hidden') {
+    next = step < 0 ? next.previousElementSibling : next.nextElementSibling
+  }
   if (next) (next.querySelector('.tile-play') || next).focus()
 })
 
 // ── Tile Operations ───────────────────────────
-function assignTileViaFilePicker(slot) {
-  window.api.selectFile().then(result => {
-    if (!result) return
-    createTileInSlot(slot, result.name, result.file)
-  })
+async function assignTileViaFilePicker(slot) {
+  const target = getPage()
+  const result = await window.api.selectFile()
+  if (!result || !target || target !== getPage()) return
+  // A full page should only grow after the user actually selects a clip.
+  if (slot === undefined) {
+    slot = 0
+    while (slot < getTilesPerPage() && getTileBySlot(slot)) slot++
+    if (slot === getTilesPerPage()) {
+      addPage()
+      slot = 0
+    }
+  }
+  if (searchQuery) clearSearch()
+  createTileInSlot(slot, result.name, result.file)
 }
 
 function createTileInSlot(slot, label, filePath, extra = {}) {
   const page = getPage()
-  // Remove any existing tile at that slot
-  page.tiles = page.tiles.filter(t => t.slot !== slot)
+  if (!page || getTileBySlot(slot)) return
   const tile = {
     id: generateId(),
     slot,
@@ -682,6 +724,7 @@ function createTileInSlot(slot, label, filePath, extra = {}) {
   page.tiles.push(tile)
   saveConfig()
   renderTiles()
+  tileGrid.children[slot]?.scrollIntoView({ block: 'nearest' })
   setInfo(`Added: ${label}`)
   queueLevel(tile, { urgent: true })
 }
@@ -700,8 +743,7 @@ function moveTileToSlot(fromSlot, toSlot) {
   const page = getPage()
   const tile = page.tiles.find(t => t.slot === fromSlot)
   if (tile) {
-    // If destination is occupied, remove it
-    page.tiles = page.tiles.filter(t => t.slot !== toSlot)
+    if (getTileBySlot(toSlot)) return
     tile.slot = toSlot
   }
   saveConfig()
@@ -742,8 +784,10 @@ function playOrStopTile(tile) {
   const audio = handle.element
   // Cleans up — unless the tile has been stopped and played again since
   const finish = () => {
-    if (activeAudio.get(tile.id) === handle) stopTileAudio(tile.id)
-    else handle.stop()
+    if (activeAudio.get(tile.id) === handle) {
+      stopTileAudio(tile.id)
+      if (infoText.textContent === `Playing: ${tile.label}`) setInfo('Ready')
+    } else handle.stop()
   }
   handle.start().catch(err => {
     if (err.name === 'AbortError') return // stopped before it started
@@ -771,9 +815,11 @@ function playOrStopTile(tile) {
 }
 
 function updateTilePlayingState(tileId, playing) {
+  boardUI.updatePlaying()
   const el = tileGrid.querySelector(`[data-tile-id="${tileId}"]`)
   if (!el) return
   el.classList.toggle('playing', playing)
+  el.querySelector('.play-state span').textContent = playing ? 'Playing' : 'Play'
   el.querySelector('.tile-play')?.setAttribute('aria-pressed', String(playing))
 }
 
@@ -931,6 +977,7 @@ function showLevelInfo(tile) {
 
 // ── Import Folder ─────────────────────────────
 importFolderBtn.addEventListener('click', async () => {
+  boardUI.closePanels()
   let result
   try {
     result = await window.api.selectFolder()
@@ -981,7 +1028,7 @@ importFolderBtn.addEventListener('click', async () => {
 
   await saveConfig()
   renderPages()
-  renderTiles()
+  clearSearch()
   setInfo(`Imported ${added} file${added !== 1 ? 's' : ''} from folder`)
 })
 
@@ -1048,7 +1095,7 @@ function formatKeyCode(code) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]')) return
+  if (document.querySelector('dialog[open], .panel:popover-open')) return
   if (e.key === 'Escape') {
     if (ctxTileId != null) {
       const clip = [...tileGrid.children].find(t => t.dataset.tileId === ctxTileId)
@@ -1152,6 +1199,11 @@ for (const target of [searchInput, window]) {
 
 // The toolbar button and the switch in the shortcut dialog
 function updateGlobalHotkeysBtn() {
+  document.getElementById('keyScope').textContent = globalHotkeys ? 'Global' : 'App only'
+  globalHotkeysBtn.title = globalHotkeys
+    ? 'Global hotkeys on. Click to limit shortcuts to EZ Soundboard.'
+    : 'Enable global hotkeys. Assigned keys will be captured across other apps.'
+  globalHotkeysBtn.setAttribute('aria-label', globalHotkeysBtn.title)
   globalHotkeysBtn.classList.toggle('active', globalHotkeys)
   globalHotkeysBtn.setAttribute('aria-pressed', String(globalHotkeys))
   shortcutGlobalBox.checked = globalHotkeys
@@ -1215,6 +1267,7 @@ function showContextMenu(x, y, tile, pageIdx) {
 
   const vol = Math.round((tile.volume ?? 1.0) * 100)
   ctxVolume.value = vol
+  boardUI.updateRange(ctxVolume)
   ctxVolumeValue.textContent = vol + '%'
   showLevelInfo(tile)
 
@@ -1257,6 +1310,7 @@ ctxVolume.addEventListener('input', () => {
     const inlineSlider = tileEl.querySelector('.tile-vol-slider')
     if (inlineSlider) {
       inlineSlider.value = ctxVolume.value
+      boardUI.updateRange(inlineSlider)
       inlineSlider.title = `Volume: ${ctxVolume.value}%`
     }
   }
@@ -1330,6 +1384,7 @@ window.addEventListener('resize', hideContextMenu)
 // clears the target so a later confirmation can only rename one item.
 let renameTarget = null
 function showRenameModal(item, field = 'label') {
+  boardUI.closePanels()
   renameTarget = { item, field }
   renameModal.querySelector('h3').textContent = field === 'name' ? 'Rename Page' : 'Rename Tile'
   renameInput.value = item[field] || ''
@@ -1475,9 +1530,7 @@ function setTileSize(size) {
   currentTileSize = size
   config.settings.tileSize = size
   tileGrid.dataset.size = size
-  document.querySelectorAll('.size-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.size === size)
-  })
+  boardUI.showDisplayOptions()
   saveConfig()
   renderTiles()
 }
@@ -1504,7 +1557,6 @@ function findSearchMatches(query) {
 searchInput.addEventListener('input', () => {
   searchQuery = searchInput.value.trim().toLowerCase()
   searchClearBtn.classList.toggle('hidden', !searchQuery)
-  pageTabs.classList.toggle('search-active', !!searchQuery)
   tileGrid.classList.toggle('search-active', !!searchQuery)
   renderTiles()
   if (!searchQuery) setInfo('Ready')
@@ -1531,10 +1583,8 @@ function clearSearch() {
   searchInput.blur()
   searchQuery = ''
   searchClearBtn.classList.add('hidden')
-  pageTabs.classList.remove('search-active')
   tileGrid.classList.remove('search-active')
   renderTiles()
-  pageTabs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   setInfo('Ready')
 }
 searchClearBtn.addEventListener('click', clearSearch)
@@ -1743,6 +1793,10 @@ function updateMicUI() {
   micBtn.title = on ? 'Mute microphone' : pending ? 'Cancel microphone request' : 'Send microphone to Output'
   micBtn.setAttribute('aria-label', micBtn.title)
   micLabel.textContent = on ? 'Mic live' : pending ? 'Starting…' : 'Mic off'
+  const micIcon = micBtn.querySelector('svg')
+  if (micIcon && micIcon.dataset.icon !== (on ? 'mic' : 'micOff')) {
+    micIcon.replaceWith(boardUI.icon(on ? 'mic' : 'micOff'))
+  }
   micBtn.classList.toggle('active', on)
   micBtn.classList.toggle('pending', pending)
   micBtn.setAttribute('aria-pressed', String(on))
@@ -1867,8 +1921,12 @@ function refreshSetup() {
     micSettings.enabled ? 'Waiting for microphone access…' : ''
   if (micStatus.textContent !== status) micStatus.textContent = status
   micStatus.title = audioEngine.micActive() ? 'Mic live → ' + destination : status
-  outputStatus.textContent = status ? '' : 'Output → ' + label
-  outputStatus.title = 'Output → ' + destination
+  outputStatus.textContent = status ? '' : selectedSinkId ? label : 'Default output'
+  const monitor = audioMonitorSelect.selectedOptions[0]?.text
+  const monitorStatus = document.getElementById('monitorStatus')
+  monitorStatus.textContent = monitorSinkId ? 'Monitor · ' + monitor : 'Monitor off'
+  document.getElementById('routeBtn').title = 'Output: ' + destination + '\n' + monitorStatus.textContent + '\nChoose devices'
+  document.getElementById('chooseMonitor').textContent = monitorSinkId ? 'Same as Output' : 'Choose device'
   micRememberNote.textContent = !micSettings.remember
     ? 'Mic will start off next time. Turn this on to resume a live mic when you reopen the app with the same Output device.'
     : hasFixedOutput()
@@ -1921,6 +1979,7 @@ function syncSetupControls() {
   micRememberBox.checked = micSettings.remember
   micDeviceSelect.value = micSettings.deviceId
   micVolumeSlider.value = Math.round(micSettings.volume * 100)
+  boardUI.updateRange(micVolumeSlider)
   micVolumeValue.textContent = micVolumeSlider.value + '%'
   micNoiseBox.checked = micSettings.noiseSuppression
   autoLevelBox.checked = autoLevel
@@ -1933,6 +1992,7 @@ async function openSetup() {
   if (document.querySelector('dialog[open]')) return
   hideContextMenu()
   document.getElementById('setupDevices').appendChild(deviceGroup)
+  boardUI.closePanels()
   syncSetupControls()
   refreshSetup()
   const wasHidden = helpModal.classList.contains('hidden')
@@ -1988,10 +2048,7 @@ function stripExtension(filename) {
 async function init() {
   await loadConfig()
   buildColorSwatches()
-  // Sync size buttons to loaded setting
-  document.querySelectorAll('.size-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.size === currentTileSize)
-  })
+  boardUI.init()
   updateGlobalHotkeysBtn()
   audioEngine.setMaster(masterVolume)
   setSwitchingRoute(true)
@@ -2009,7 +2066,7 @@ async function init() {
   renderTiles()
   await populateAudioDevices()
   syncSetupControls()
-  setInfo((await window.api.getStartupNotice()) || 'Ready — click a tile to play, right-click for options')
+  setInfo((await window.api.getStartupNotice()) || 'Click a clip to play · Right-click for options')
   startingUp = false
   document.getElementById('guideLaunch').disabled = false
   micRememberBox.disabled = false

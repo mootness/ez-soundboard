@@ -32,7 +32,7 @@ async function checkPrivacy({ page, run, profile, window }) {
       window.setSize(width, 420)
       await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))')
       assert.equal(await run(`micLabel.textContent === 'Mic live' && micLabel.offsetWidth > 0 &&
-        micStatus.offsetWidth > 0 && helpBtn.getBoundingClientRect().right <= innerWidth &&
+        micStatus.offsetWidth > 0 && stopAllBtn.getBoundingClientRect().right <= innerWidth &&
         document.querySelector('.header-center').getBoundingClientRect().right <=
           document.querySelector('.header-right').getBoundingClientRect().left`), true, 'Live header at ' + width)
     }

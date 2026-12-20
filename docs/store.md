@@ -2,12 +2,16 @@
 
 This branch keeps Electron and the standalone GitHub release separate from a Windows desktop MSIX. The Store build includes local playback, keyboard shortcuts, optional global hotkeys, Monitor, mic mixing and the tray. It works without a virtual cable. Voice chat routing requires an existing compatible audio path.
 
-## Board safety and quick controls
+## Board controls
 
-- **Remove and undo.** Hover over a page or focus it to reveal the bin. For a clip, open its options and choose Remove tile. Check the name before confirming. The original audio stays on disk. Use **Undo removal** in the footer to restore up to 20 removals in reverse order. Reloading, replacing the board or quitting clears this history. Export a backup for longer-term recovery.
+- **Routing and volume.** Select the output name at the upper left to change Output or Monitor. Hover there to see the full Windows names. **Clip volume** affects clips on both destinations. **Monitor** adjusts just the local copy. Open **Audio setup** for microphone gain or the Discord guide.
+- **Live playback.** Click a tile to start or stop it. A mint tile with a stop symbol is playing. Click the playing count in the footer to stop a specific clip on any page. **Stop Clips** leaves the microphone alone. Use **Mic live** to mute it.
+- **Pages and files.** Open the current page name to switch, rename or remove pages. **Add** offers a single clip, folder import and a new page. Adding a file to a full page starts a new one. Clicking the dashed **Add clip** tile uses its exact slot.
+- **Display.** Use the grid button next to Add to set tile size, show individual volume sliders, use full tile colors or show every empty slot. A new profile uses accent stripes and a single Add clip tile. Dragging reveals available destinations. These settings stay with this installation. Right-click, press F2 on a tile or use its three-dot button for clip options.
+- **Remove and undo.** Open the page picker and choose the bin next to a page. For a clip, open its options and choose Remove tile. Check the name before confirming. The original audio stays on disk. Use **Undo removal** in the footer to restore up to 20 removals in reverse order. Reloading, replacing the board or quitting clears this history. Export a backup for longer-term recovery.
 - **Recovery behavior.** Undo preserves subsequent edits and the current microphone and device settings. A reused slot sends the restored clip to a free slot or a new Recovered clips page. A shortcut assigned to a different tile after removal stays with its new owner.
-- **Keyboard controls.** Ctrl+F opens cross-page search unless already assigned to a clip. Use the arrow keys to move between tiles, Enter or Space to play or stop, Tab to adjust volume and F2 to open tile options or rename a focused page. Escape exits search or cancels a pending removal. Clip shortcuts pause while typing into search and during dialogs.
-- **Device changes.** Check the output name in the footer. Resting the pointer over it shows the complete Windows device name. If the saved route fails at startup, use **Audio setup** in the warning to choose another device or accept Default or Monitor off. Reconnecting an output does not automatically turn Mic back on.
+- **Keyboard controls.** Ctrl+F opens cross-page search unless already assigned to a clip. Use the arrow keys to move between tiles, Enter or Space to play or stop, and Tab to reach a visible volume slider. The keyboard button switches between **App only** and **Global**. Global hotkeys capture assigned keys in other apps. Clip shortcuts pause while typing into search and during dialogs.
+- **Device changes.** If the saved route fails at startup, use **Audio setup** in the warning to choose another device or accept Default or Monitor off. Reconnecting an output does not automatically turn Mic back on.
 
 ## Test before opening Partner Center
 

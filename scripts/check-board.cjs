@@ -207,6 +207,7 @@ async function checkBoard({ page, run, profile, tone, window, github }) {
   assert.equal(savedMic.remember, true)
   console.log('PASS  Missing saved Output disabled mic restoration')
   if (!github) await require('./check-safety.cjs').checkSafety({ window, run, reload })
+  if (!github) await require('./check-controls.cjs').checkControls({ window, run, reload, replacement })
   await run('micRememberBox.click(); saveConfig()')
   assert.deepEqual(failures, [])
   console.log('PASS  Folder import, editing, resizing, search, shortcuts, clip replacement and page navigation')
