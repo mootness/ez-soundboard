@@ -41,6 +41,14 @@ async function checkCable(run) {
     const saved = (await window.api.readConfig()).settings
     checks.outputSelected = selectedSinkId === playback.deviceId && saved.audioOutputDeviceId === playback.deviceId
     checks.monitorSelected = monitorSinkId === monitor.deviceId && saved.monitorOutputDeviceId === monitor.deviceId
+    checks.swapEnabled = !swapOutputsBtn.disabled
+    swapOutputsBtn.click()
+    const swapped = (await window.api.readConfig()).settings
+    checks.swapped = audioOutputSelect.value === monitor.deviceId && audioMonitorSelect.value === playback.deviceId &&
+      swapped.audioOutputDeviceId === monitor.deviceId && swapped.monitorOutputDeviceId === playback.deviceId
+    swapOutputsBtn.click()
+    const restored = (await window.api.readConfig()).settings
+    checks.restored = restored.audioOutputDeviceId === playback.deviceId && restored.monitorOutputDeviceId === monitor.deviceId
     checks.idle = !micSettings.enabled && !audioEngine.micActive() && activeAudio.size === 0
     return checks
   })()`)

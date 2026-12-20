@@ -2,7 +2,7 @@
 
 Play local clips from a tile grid or a keyboard shortcut. You can send a second copy to headphones and mix your microphone into the main output.
 
-> **New in v1.5.0** — Edit clips without playing them, check your audio route in Settings and use the guided Discord setup. See the [board and settings guide](docs/store.md#board-controls).
+> **New in v1.5.1** — Choose audio devices right on the board, swap Output and Monitor in one click and delete any page, even the last one. See the [board and settings guide](docs/store.md#board-controls).
 
 ![EZ Soundboard in Play mode with sample clips](docs/board.png)
 
@@ -18,7 +18,7 @@ The installed app checks GitHub when it starts. Click **Update now** when prompt
 
 ## Features
 
-- **Tiles & Pages** — Organize sounds across multiple named pages
+- **Tiles & Pages** — Open the page list and select the trash icon to delete a page. Deleting the last page leaves an empty Page 1. Use **Undo removal** in the footer to bring the old page back. Your original audio files stay on disk.
 - **Keyboard Shortcuts** — Assign a key or combo (e.g. `Alt+1`, `Ctrl+Shift+F`) to any tile for instant playback
 - **Global Hotkeys** — Optionally make shortcuts work while other apps (like games) are focused
 - **Optional voice chat routing** — Use an existing virtual audio device such as VB-CABLE
@@ -47,7 +47,9 @@ Shortcuts start out local to the board. Enable **Global hotkeys** in **Settings 
 
 ## Audio setup
 
-Open **Settings → Audio** or **Help → Audio Setup**. Leave Output on **Default** and Monitor **Off** to play local clips. Use **Test sound** at a comfortable volume. Monitor plays clips only. Switching Output mutes the mic until you enable it again.
+Choose **Output**, **Monitor** and **Mic input** on the top bar. Output carries clips and any live voice. Monitor plays clips only. Switching Output turns Mic off. Changing Mic input switches the microphone immediately if live and keeps it off if muted.
+
+Select two different playback devices by name to enable the swap arrows. Swapping stops clips and turns Mic off. If VB-CABLE becomes the Monitor, Discord can still hear clips. For local playback only, choose your headphones or speakers as Output and set Monitor to **Off**. For more options, open **Settings → Audio**.
 
 ### Optional voice chat example
 
@@ -60,7 +62,7 @@ Select **Set up Discord** at the bottom of the board or under **Help**. With VB-
 
 The guide never installs drivers or changes Discord or Windows settings. If a cable isn't detected, check that both endpoints are enabled and use **Refresh devices**. You can always use local playback or configure an existing audio route under **Audio Setup**. Before quitting EZ Soundboard, return Discord’s input to your physical mic if you want to keep talking.
 
-**Mic starts off by default, including after upgrading from 1.3.x.** An in-place update from v1.4.0 retains your microphone preference. To let a live mic resume, select a specific Output and check **Settings → Microphone → Remember microphone state**. The same output must be available when you reopen the app. Mute before quitting to start muted. Turning off Remember prevents the next automatic start and leaves a live session running.
+**Mic starts off by default, including after upgrading from 1.3.x.** An in-place update from v1.4.0 or v1.5.0 retains your microphone preference. To let a live mic resume, select a specific Output and check **Settings → Microphone → Remember microphone state**. The same output must be available when you reopen the app. Mute before quitting to start muted. Turning off Remember prevents the next automatic start and leaves a live session running.
 
 **Mic can stay live in the tray.** Look for **Mic live** on the board, the destination in the status bar and a red dot on the tray icon. **Stop Clips** leaves your microphone on. Click Mic or right-click the tray icon to mute. Quit to release your global shortcuts and microphone.
 
@@ -80,7 +82,7 @@ Not supported: Apple Lossless (ALAC) `.m4a` files, and videos whose audio is AC3
 Use Node.js 22.12+ (Node 24 recommended). Start with the [Store guide](docs/store.md) to build the MSIX or run the Store preview.
 
 ```powershell
-git clone --branch v1.5.0 https://github.com/mootness/ez-soundboard.git
+git clone --branch v1.5.1 https://github.com/mootness/ez-soundboard.git
 cd ez-soundboard
 npm ci
 npm test
@@ -90,7 +92,7 @@ npm run start:store
 
 The separate standalone path uses `npm start`, `npm run build` and `npm run build:portable`. The standalone installer build uses electron-builder, with executable branding in `brand-exe.js`. Keep the GitHub publishing script separate from Store work.
 
-For the GitHub release check, build with `npm run build -- --x64 --publish never --config.directories.output=dist/github-1.5.0` and run `npm run test:github`. The test loads the built application archive with a disposable profile and a simulated update notification.
+For the GitHub release check, build with `npm run build -- --x64 --publish never --config.directories.output=dist/github-1.5.1` and run `npm run test:github`. The test loads the built application archive with a disposable profile and a simulated update notification.
 
 ---
 

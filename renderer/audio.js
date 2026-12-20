@@ -10,6 +10,11 @@ function clipURL(file) {
   return '/clip?file=' + encodeURIComponent(file)
 }
 
+// Windows can redirect either default alias to a different physical device.
+function isFixedOutput(id) {
+  return Boolean(id && id !== 'default' && id !== 'communications')
+}
+
 const audioEngine = (() => {
   // Auto-level brings every clip to this loudness before the tile and master volumes apply —
   // about the level of speech on streaming platforms and podcasts
@@ -123,6 +128,23 @@ const audioEngine = (() => {
       return false
     }
     sinks[name] = sinkId
+    syncMonitor()
+    return true
+  }
+
+  // Both buses already have validated destinations. Exchange their roles
+  // together, without briefly routing both streams through the same device.
+  function swapOutputs() {
+    const ready = name => isFixedOutput(sinks[name]) && buses[name]?.ctx.sinkId === sinks[name] &&
+      buses[name].ctx.state !== 'closed'
+    if (sinks.main === sinks.monitor || !ready('main') || !ready('monitor')) return false
+    stopMic()
+    const previous = buses.main
+    buses.main = buses.monitor
+    buses.monitor = previous
+    sinks.main = buses.main.ctx.sinkId
+    sinks.monitor = buses.monitor.ctx.sinkId
+    setOutputVolume('main', volumes.main)
     syncMonitor()
     return true
   }
@@ -387,7 +409,7 @@ const audioEngine = (() => {
   }
 
   return {
-    play, playTestTone, setMaster, setOutput, setOutputVolume,
+    play, playTestTone, setMaster, setOutput, swapOutputs, setOutputVolume,
     startMic, stopMic, setMicVolume, micActive: () => !!mic.stream,
     levels, measure, levelDb, dbToGain, buildLimiter, loudnessOf, MAX_MEASURE_SECONDS
   }

@@ -7,7 +7,7 @@ async function checkControls({ run, window, reload, replacement }) {
   const pick = dialog.showOpenDialog
   const original = await run('JSON.stringify(config)')
   try {
-    for (const [width, height] of [[464, 260], [480, 320], [741, 480], [1000, 650]]) {
+    for (const [width, height] of [[464, 260], [480, 320], [741, 480], [801, 480], [1000, 650]]) {
       window.setContentSize(width, height)
       await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))')
       await run('(' + checkLayout.toString() + ')()')
@@ -44,7 +44,15 @@ function checkLayout() {
     const box = el.getBoundingClientRect()
     check(box.width >= 32 && box.right <= innerWidth && box.left >= 0 && el.scrollWidth <= el.clientWidth + 1, id)
   }
-  for (const id of ['displayBtn', 'pageBtn', 'routeBtn', 'chooseMonitor', 'addBtn']) {
+  for (const id of ['audioOutputSelect', 'audioMonitorSelect', 'micDevice', 'swapOutputs']) {
+    const field = $(id)
+    const box = field.getBoundingClientRect()
+    check($('deviceBar').contains(field) && box.width >= 30 && box.height >= 28 &&
+      box.top >= 0 && box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, id + ' bounds')
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    check(hit === field || field.contains(hit), id + ' click target')
+  }
+  for (const id of ['displayBtn', 'pageBtn', 'addBtn']) {
     const opener = $(id)
     if (!opener.offsetWidth) continue
     opener.click()
