@@ -1,6 +1,6 @@
 # EZ Soundboard privacy policy
 
-This policy covers the GitHub and Microsoft Store editions of EZ Soundboard 1.4.0 for Windows. They use different update channels and separate profiles.
+This policy covers EZ Soundboard for Windows, including the GitHub v1.5.0 release and the Microsoft Store preview. They use different update channels and separate profiles.
 
 ## Audio and your microphone
 
@@ -10,7 +10,7 @@ The app lists Windows audio devices so you can choose Output, Monitor and a micr
 
 Set up Discord matches existing VB-CABLE devices locally. You choose the input yourself in Discord. Apply routing changes only EZ Soundboard and leaves Mic off. Turn on Mic is optional. The guide sends a test chime to the selected Output only when you request it. It cannot see your Discord account, call or mic test results.
 
-**Automatic microphone startup is off by default.** You can opt in under Audio Setup → Remember microphone state. Turning it on does not start capture. A live mic can resume when you reopen the app with the same available, specifically selected Output. Default and default communications outputs cannot resume it. Mute before quitting to start muted. Turning off Remember prevents future automatic starts. If Mic is already live, mute it separately to stop this session.
+**Automatic microphone startup is off by default.** You can opt in under Settings → Microphone → Remember microphone state. Turning it on does not start capture. A live mic can resume when you reopen the app with the same available, specifically selected Output. Default and default communications outputs cannot resume it. Mute before quitting to start muted. Turning off Remember prevents future automatic starts. If Mic is already live, mute it separately to stop this session.
 
 **Mic can stay live in the tray.** The board shows Mic live and the Output destination. A red dot on the app’s tray icon indicates live mixing. Stop Clips only stops clips. Click Mic or use the tray menu to mute or quit. You can also control desktop microphone access in Windows privacy settings.
 
@@ -36,9 +36,9 @@ Neither edition requires an account or uses advertising or analytics. The app do
 
 The installed GitHub edition contacts GitHub to check for updates at startup and when you use Help → Check for Updates. Choosing Update now downloads an installer. GitHub and its download providers receive standard connection information such as your IP address. The app keeps a local update log that can contain file paths, version numbers, errors and Windows Smart App Control status.
 
-Help → Privacy Policy opens this page on GitHub in your default browser. The app does not include board data in the link.
+Help → Privacy Policy and Settings → About → Open privacy policy open this page on GitHub in your default browser. The app does not include board data in the link.
 
-Help → Copy Diagnostic Info places app version, hotkey status and administrator status on the Windows clipboard. In the GitHub edition this also includes Windows and runtime versions, installation details and recent update logs. Clipboard history or sync may retain that information. Review it before sharing.
+Copy diagnostic info in Settings → About or the Help menu places app version, hotkey status and administrator status on the Windows clipboard. In the GitHub edition this also includes Windows and runtime versions, installation details and recent update logs. Clipboard history or sync may retain that information. Review it before sharing.
 
 You can review, change and remove tiles and shortcuts in the app. Removing a tile leaves the original file in place. Export anything you want to keep before quitting from the tray. For the Store edition, use Reset if available in Windows Installed apps or uninstall and check for remaining profile files. The GitHub installer retains your profile on uninstall. Its usual folder is `%APPDATA%\ez-soundboard`. Removing the profile also removes local settings, logs, history and imported copies. Keep original media and external backups under your own control.
 

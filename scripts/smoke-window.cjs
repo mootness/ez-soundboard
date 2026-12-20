@@ -85,9 +85,10 @@ app.on('browser-window-created', (_, window) => {
     }
     if (github) {
       assert.equal(await run("typeof window.api.updaterCheck === 'function'"), true)
-      page.send('updater:status', { status: 'available', version: '1.4.1' })
+      const next = require('../package.json').version.replace(/\d+$/, patch => String(Number(patch) + 1))
+      page.send('updater:status', { status: 'available', version: next })
       assert.deepEqual(await run(`[document.getElementById('updateActionBtn').textContent,
-        document.getElementById('updateMessage').textContent]`), ['Update now', 'Update available: v1.4.1'])
+        document.getElementById('updateMessage').textContent]`), ['Update now', 'Update available: v' + next])
       await run("document.getElementById('updateDismissBtn').click()")
       console.log('PASS  Packaged GitHub app displayed a simulated update offer')
     } else {
@@ -169,7 +170,7 @@ app.on('browser-window-created', (_, window) => {
     await run('saveConfig()')
     assert.ok(fs.existsSync(path.join(profile, 'soundboard.json')))
     assert.equal(fs.existsSync(path.join(profile, 'updater.log')), github)
-    if (!formats) await require('./check-board.cjs').checkBoard({ page, run, profile, tone, window, github })
+    if (!formats) await require('./check-board.cjs').checkBoard({ page, run, profile, tone, window })
     if (github) {
       await run('micRememberBox.click(); saveConfig()')
       assert.equal(await run('micSettings.remember && !micSettings.enabled'), true)
