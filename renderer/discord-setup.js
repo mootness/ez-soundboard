@@ -158,7 +158,7 @@ const discordSetup = (() => {
   }
 
   async function open() {
-    if (startingUp || switchingRoute || transferDialog.open || removeDialog.open || dialog.open ||
+    if (startingUp || switchingRoute || transferDialog.open || removeDialog.open || clipEditor.isOpen || dialog.open ||
         !shortcutModal.classList.contains('hidden') || !renameModal.classList.contains('hidden')) return
     if (!helpModal.classList.contains('hidden')) closeSetup()
     listed = null

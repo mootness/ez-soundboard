@@ -11,6 +11,8 @@
 | Compact controls and routing | At 464 × 260, tested separate shortcut, clip, page and volume areas. Verified the fallback warning survives status changes and restart and that global key registration resumes after setup. | Check Windows text scaling and screen readers. Disconnect and reconnect a headset during a private call. |
 | Tile controls | Play, stop, file replacement, volume, color, drag reordering, grid size and cross-page search passed in Electron. | Drop a file from Explorer and check Show in folder from a Store install. |
 | Board redesign | Checked toolbar and menu boundaries at four window sizes, adding to a full page, drag destinations, individual stop across pages and saved display choices in both the preview and the Store archive. | Try the display choices with a large library, Windows scaling and a live voice call. |
+| Play and Edit | In both Store test profiles, Edit released the Windows shortcut. Escape restored it. Tested search, Cancel, replacing a file, swapping across pages and approval to reassign a key. | Check editing while a game or Discord is active. Drag a file from Explorer onto an occupied slot and cancel the draft. |
+| Settings | Tested all eight sections at 464 × 260, shared mixer and display controls, shortcut conflicts, export cancellation, the close preference and last-page opt-in and opt-out. Relaunch starts in Play. | Check tray behavior with the real Windows notification area and test larger text sizes. |
 | Playback and auto-level | The actual audio graph produced a signal and a finite loudness measurement for each of 17 generated samples. | Check real clips and longer files. An extension alone cannot guarantee a compatible codec. |
 | Keyboard control | Local shortcuts triggered playback. Windows registered and released a global combination. Invoking its callback played the assigned clip in the hidden window. | Press the combination in the intended game and verify one play per press, including after minimizing to the tray. |
 | Voice and monitoring | Simulated capture, tray mute, delayed microphone requests, missing outputs and separate monitor routing passed. A muted hardware check selected the real VB-CABLE playback endpoint and a separate Monitor. | Listen to clips, voice and both together in a private call. Check for echo, volume changes, clipping and the effect of device disconnection and sleep. |
@@ -31,7 +33,7 @@
 
 ## Deliberate edition differences
 
-The Store edition starts with its own board, settings and device choices. Migration from the standalone installation is available under [File → Migrate from v1.3.4](backups.md). It uses Microsoft Store updates and omits GitHub installation actions and donation links. The portable build remains separate. Audio setup offers **Use VB-CABLE** when detected, with no driver download. File paths on Windows need a drive letter. Direct UNC paths are unsupported.
+The Store edition starts with its own board, settings and device choices. Migration from the standalone installation is available under [File → Migrate from v1.3.4](backups.md). It uses Microsoft Store updates and omits GitHub installation actions and donation links. The portable build remains separate. Settings → Audio offers **Use VB-CABLE** when detected, with no driver download. File paths on Windows need a drive letter. Direct UNC paths are unsupported.
 
 ## Reproduce the checks
 

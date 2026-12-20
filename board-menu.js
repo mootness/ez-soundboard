@@ -116,7 +116,7 @@ function createBoardMenu({ getWindow, getBoard, dataDir, appData, onImported }) 
   }
 
   async function transfer(mode) {
-    if (controller || !getBoard()) return
+    if (controller || !getBoard() || !['export', 'import', 'legacy', 'history'].includes(mode)) return
     controller = new AbortController()
     const signal = controller.signal
     try {
@@ -139,6 +139,7 @@ function createBoardMenu({ getWindow, getBoard, dataDir, appData, onImported }) 
     return { label, click: () => transfer(mode) }
   }
   return {
+    transfer,
     cancel: () => controller?.abort(),
     menu: {
       label: 'File',

@@ -5,6 +5,7 @@ const boardUI = (() => {
   // Local vector artwork, rendered at the Windows display scale.
   const paths = {
     down: 'M6 9l6 6 6-6',
+    info: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 11v6M12 7.5v.5',
     settings: 'M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
     mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
     micOff: 'M3 3l18 18M9 9v2a3 3 0 0 0 5 2M10 3a3 3 0 0 1 5 2v4M5 10v1a7 7 0 0 0 12 5M19 10v1l-.2 1M12 18v4M9 22h6',
@@ -105,6 +106,7 @@ const boardUI = (() => {
   }
 
   function updatePlaying() {
+    settingsUI.updateLiveControls()
     const count = activeAudio.size
     $('playingCount').textContent = count ? count + ' playing' : 'No clips playing'
     $('playingBtn').disabled = !count
@@ -140,7 +142,7 @@ const boardUI = (() => {
       closePanels()
       assignTileViaFilePicker()
     })
-    $('displayPanel').addEventListener('change', e => {
+    $('displayOptions').addEventListener('change', e => {
       if (!e.target.matches('input[type="checkbox"]')) return
       config.settings.display = {
         showSliders: $('showSliders').checked,

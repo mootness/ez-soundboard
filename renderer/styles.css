@@ -189,7 +189,7 @@ svg[data-icon=down] { width: 14px; }
   scrollbar-width: thin;
 }
 .panel h3 { padding: 5px 8px 9px; color: var(--text-muted); font-size: .8rem; font-weight: 600; }
-.panel-action, #displayPanel label, .page-tab {
+.panel-action, #displayOptions label, .page-tab {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -200,7 +200,7 @@ svg[data-icon=down] { width: 14px; }
   padding: 6px 9px;
   cursor: pointer;
 }
-.panel-action:hover, #displayPanel label:hover, .page-tab:hover { background: #2c405f; }
+.panel-action:hover, #displayOptions label:hover, .page-tab:hover { background: #2c405f; }
 .panel-action svg { color: var(--accent); }
 #addPanel { width: 196px; }
 #devicePanel { width: 386px; padding: 12px; }
@@ -224,7 +224,7 @@ svg[data-icon=down] { width: 14px; }
 .size-btn { flex: 1; padding: 7px; border-radius: 6px; border: 1px solid var(--edge); }
 .size-btn:hover { background: #304761; }
 .size-btn[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: #173954; }
-#displayPanel input { accent-color: var(--accent); width: 16px; height: 16px; }
+#displayOptions input { accent-color: var(--accent); width: 16px; height: 16px; }
 #pagePanel { width: 290px; }
 #pagePanel:popover-open { display: flex; flex-direction: column; }
 .page-tabs { overflow-y: auto; min-height: 38px; scrollbar-width: thin; }
@@ -372,9 +372,9 @@ svg[data-icon=down] { width: 14px; }
   padding: 0;
 }
 .tile-empty:hover { background: var(--surface); border-color: var(--accent); color: var(--accent); }
-.tile-grid:not(.emptySlots, .dropping) .tile-empty:not(.add-clip) { visibility: hidden; }
+.tile-grid:not(.emptySlots, .dropping, .editing) .tile-empty:not(.add-clip) { visibility: hidden; }
 /* Keep holes in a hand-arranged board. Trailing blanks must not add scrollable rows. */
-.tile-grid:not(.emptySlots, .dropping) .tile-empty:not(.add-clip):not(:has(~ [data-tile-id])) { display: none; }
+.tile-grid:not(.emptySlots, .dropping, .editing) .tile-empty:not(.add-clip):not(:has(~ [data-tile-id])) { display: none; }
 .tile-empty:not(.add-clip) .empty-label { display: none; }
 .tile.drag-over { border-color: var(--accent); background: var(--bg3); }
 .tile.dragging { opacity: .45; }
@@ -594,6 +594,8 @@ svg[data-icon=down] { width: 14px; }
 /* ── Shortcut Modal ───────────────────────────── */
 /* Wide enough for a long combo in the box and the Global hotkeys switch on one line */
 .shortcut-modal { text-align: center; width: 400px; }
+.shortcut-modal-for, #shortcutCaptureLabel, #editWarning { overflow-wrap: anywhere; }
+#replaceShortcut { margin-bottom: 12px; }
 .shortcut-modal h3 { margin-bottom: 6px; }
 
 .shortcut-modal-for {
@@ -683,42 +685,6 @@ input[type=range]::-webkit-slider-thumb {
   align-items: center;
   gap: 6px;
 }
-
-/* ── Help Modal ───────────────────────────────── */
-.modal-wide {
-  width: 500px;
-  max-width: calc(100vw - 40px);
-}
-
-.modal-wide h3 {
-  margin-bottom: 18px;
-  font-size: 1.05rem;
-  color: var(--accent);
-}
-
-.help-section {
-  margin-bottom: 16px;
-  font-size: 0.82rem;
-  line-height: 1.6;
-  color: var(--text);
-}
-
-.help-intro {
-  color: var(--text-muted);
-  font-size: 0.81rem;
-}
-
-.help-step-title {
-  font-weight: 700;
-  color: var(--accent);
-  margin-bottom: 6px;
-  font-size: 0.83rem;
-}
-
-.setup-modal .audio-device-group { flex-direction: column; margin-top: 10px; gap: 8px; }
-.setup-modal .audio-device-row select { flex: 1; min-width: 0; max-width: none; }
-.setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.setup-heading h3 { margin: 0; }
 
 /* Discord setup keeps the navigation and mute controls outside the scrolling step. */
 .guide-link {
@@ -847,10 +813,7 @@ input[type=range]::-webkit-slider-thumb {
 .setup-check .btn { flex-shrink: 0; white-space: nowrap; }
 
 /* Discord setup: sections and controls */
-.setup-section {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
+
 .setup-toggle {
   display: flex;
   align-items: center;
@@ -1029,13 +992,13 @@ body {
   .tile-grid.showSliders { --tile-min: 102px; }
   #routeWarning:not([hidden]) { padding-block: 2px; font-size: .75rem; }
   .panel { padding: 5px; }
-  #displayPanel label, .panel-action { min-height: 29px; padding-block: 4px; }
+  #displayOptions label, .panel-action { min-height: 29px; padding-block: 4px; }
   .size-toggle { padding-bottom: 2px; }
   .panel h3 { padding-block: 2px 5px; }
   .context-menu { padding: 4px 0; }
   .context-menu-section { padding: 4px 14px 2px; }
   .context-divider { margin: 2px 0; }
-  .context-item { padding: 4px 14px; }
+  .context-item { padding: 3px 14px; }
   .context-volume,
   .context-colors { flex-direction: row; align-items: center; gap: 8px; padding-bottom: 4px; }
   .context-volume input[type=range] { flex: 1; min-width: 0; }
@@ -1054,7 +1017,7 @@ body {
 }
 @media (max-height: 314px) {
   #displayPanel h3 { display: none; }
-  #displayPanel label { min-height: 27px; }
+  #displayOptions label { min-height: 27px; }
   .size-btn { padding-block: 5px; }
 }
 button:focus-visible, select:focus-visible, input[type=range]:focus-visible {
@@ -1069,4 +1032,206 @@ button:focus-visible, select:focus-visible, input[type=range]:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .tile, .btn, .color-swatch, .meter-fill, .guide-steps span { transition: none; }
   .color-swatch:hover { transform: none; }
+}
+
+/* Editing keeps the board in place and leaves Stop Clips and Mic in reach. */
+#editModeBtn { min-width: 82px; }
+#editModeBtn[aria-pressed=true] { border-color: #ffc579; color: #ffe2b2; background: #593c1c; }
+#editNotice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #ffdeb0;
+  background: #3b3024;
+  border: 1px solid #745739;
+  border-radius: 7px;
+  font-size: .8rem;
+  line-height: 1.4;
+  margin: 0 var(--gutter) 9px;
+  padding: 6px 12px;
+}
+#editNotice strong { color: #ffc579; }
+#editNotice span:last-child { margin-left: auto; }
+.editing .tile:not(.tile-empty, .playing) .play-state { color: #ffda9d; }
+.editing .tile.playing .play-state [data-icon=pencil] { display: none; }
+.editing .tile:not(.tile-empty):hover { border-color: #ffc579; }
+.editing .tile-empty { visibility: visible; }
+#replaceShortcut { margin: 6px auto; }
+#shortcutCaptureLabel { overflow-wrap: anywhere; }
+.work-dialog [hidden], #shortcutModal [hidden] { display: none; }
+.work-dialog {
+  margin: auto;
+  border: 1px solid #435979;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 18px 60px #010810b0;
+  border-radius: 14px;
+  font-size: .87rem;
+  line-height: 1.45;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 28px);
+  overflow: hidden;
+}
+.work-dialog::backdrop { background: #040b17b8; }
+.work-dialog[open] { display: flex; flex-direction: column; }
+.work-heading, .work-actions, .work-live, .edit-line, .file-line, .work-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.work-heading, .work-actions {
+  flex: none;
+  padding: 14px 20px;
+  background: var(--bg2);
+}
+.work-heading { border-bottom: 1px solid var(--border); }
+.work-heading h2 { font-size: 1.08rem; margin-right: auto; }
+.work-heading h2 svg { color: var(--mint); width: 20px; height: 20px; }
+.work-actions { justify-content: flex-end; border-top: 1px solid var(--border); }
+.work-scroll {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #465e80 transparent;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.work-dialog :is(input[type=text], input[type=search]) {
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 9px 11px;
+  width: 100%;
+  font-size: .9rem;
+}
+.work-dialog input::placeholder { color: var(--text-muted); }
+.work-dialog :is(input,select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.work-dialog input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+.field-name { font-size: .82rem; display: block; color: #cbdcf0; font-weight: 600; margin-bottom: 6px; }
+#clipEditor { width: 506px; }
+.file-line { margin: 6px 0 17px; font-size: .81rem; }
+#editFileName { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.edit-line { min-height: 42px; }
+.edit-line .field-name { width: 84px; flex: none; margin: 0; }
+#editVolume { flex: 1; }
+#editVolumeValue { min-width: 43px; text-align: right; font-variant-numeric: tabular-nums; }
+#editColors { gap: 9px; }
+#editColors .color-swatch { width: 25px; height: 25px; }
+#editColors [aria-pressed=true] { border-color: white; box-shadow: 0 0 0 2px #152037; }
+#editKey { max-width: 61%; white-space: normal; overflow-wrap: anywhere; }
+.edit-location { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+.edit-location select, #closePreference { width: 100%; height: 36px; }
+#editConsent:not([hidden]) { display: flex; align-items: center; gap: 10px; background: #493721; border-radius: 6px; color: #ffdfb4; padding: 10px; margin-top: 14px; }
+#editError { color: #ffbabd; margin-top: 8px; }
+#editRemove { margin-right: auto; color: #ffb5bf; }
+#editRemove svg { margin-right: 4px; }
+
+/* Settings navigation and content scroll independently of the title bar. */
+#helpModal { width: 800px; height: 565px; }
+.settings-frame { display: grid; grid-template-columns: 195px minmax(0, 1fr); flex: 1; min-height: 0; }
+#settingsNav {
+  background: #142138;
+  border-right: 1px solid var(--border);
+  padding: 14px 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#settingsNav button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 7px;
+  color: #c5d6ec;
+  font-size: .842rem;
+  font-weight: 600;
+}
+#settingsNav button:hover { background: var(--surface2); }
+#settingsNav button[aria-current=true] { color: #9ddcff; background: #233f5f; }
+#settingsSelect { display: none; }
+.settings-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  background: var(--bg2);
+  font-size: .78rem;
+  padding: 9px 20px;
+}
+#settingsStatus { flex: none; max-width: 100%; }
+#settingsRoute { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#settingsContent { padding: 22px 24px; }
+#settingsContent h3 { font-size: 1.16rem; margin: 0 0 10px; }
+#settingsContent h4 { font-size: .92rem; margin-bottom: 6px; }
+#settingsContent p { color: #bdcfe6; margin: 6px 0 14px; font-size: .84rem; line-height: 1.5; }
+#settingsContent p:empty { display: none; }
+.settings-card, .settings-group { margin: 14px 0; padding: 15px; background: #152239; border: 1px solid var(--border); border-radius: 10px; }
+#setupMixer .mixer { padding: 9px 0; border: none; gap: 3px; display: grid; background: transparent; }
+#setupMixer .master-volume { min-height: 30px; }
+#setupMixer .master-volume label { min-width: 106px; }
+#setupMixer .master-volume.disabled { display: none; }
+#setupMixer #chooseMonitor { display: none; }
+#setupDevices .audio-device-label { width: 102px; }
+#section-voice .setup-toggle { min-height: 28px; }
+#section-voice .setup-row { margin: 16px 0; }
+#section-voice .setup-label { color: #cbdcf0; min-width: 120px; }
+#section-discord .guide-link { margin-left: 8px; }
+#section-appearance #displayOptions h3 { font-size: .9rem; }
+#settingsKeyList { margin-top: 10px; }
+.key-line, .transfer-options button { width: 100%; padding: 10px 8px; text-align: left; border-radius: 6px; }
+.key-line { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.key-line span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.key-line kbd { background: #102038; border: 1px solid var(--edge); border-radius: 5px; padding: 3px 8px; font: 600 .78rem 'Segoe UI', sans-serif; color: #a7dbff; flex: none; max-width: 63%; }
+.key-line kbd.key-issue { color: #ffcb8b; }
+.key-line:hover, .transfer-options button:hover { background: #263f61; }
+.transfer-options { padding: 6px; }
+.transfer-options button { font-weight: 600; color: #a7dbff; }
+.transfer-options small { display: block; color: #c2d2e8; font-size: .79rem; margin-top: 4px; font-weight: 400; }
+#settingsKeyStatus, #voiceDestination { overflow-wrap: anywhere; }
+
+@media (max-width: 740px), (max-height: 435px) {
+  #settingsNav { display: none; }
+  .settings-frame { display: flex; flex-direction: column; }
+  #settingsSelect { display: block; margin: 10px 14px 0; flex: none; }
+  #settingsContent { padding: 12px 14px; }
+  #settingsContent section > h3 { display: none; }
+  .work-heading, .work-actions { padding: 9px 14px; gap: 8px; }
+  .work-heading h2 { font-size: .99rem; }
+  .work-scroll { padding: 14px; }
+  .work-dialog { max-height: calc(100vh - 12px); max-width: calc(100vw - 14px); }
+  .work-actions .btn { font-size: .8rem; padding: 6px 9px; }
+  .settings-status { padding: 6px 14px; }
+}
+@media (max-width: 790px) {
+  #editModeBtn { min-width: 56px; }
+  #editModeBtn svg { display: none; }
+  #displayBtn .wide-label { display: none; }
+  #editNotice { gap: 6px; font-size: .75rem; padding: 4px 8px; }
+}
+@media (max-width: 590px) {
+  #pageBtn { max-width: 20%; }
+  #editModeBtn { min-width: 48px; }
+  #globalHotkeysBtn { min-width: 36px; }
+  #globalHotkeysBtn #keyScope { display: none; }
+  .work-heading h2 svg { display: none; }
+  .work-live { gap: 6px; }
+  #editColors { gap: 6px; }
+  #editNotice span:nth-child(2) { display: none; }
+  #editNotice strong::after { content: ' · Select a clip'; }
+}
+@media (max-height: 350px) {
+  .work-heading, .work-actions { padding-block: 6px; }
+  #settingsSelect { margin-top: 6px; padding-block: 4px; }
+  .settings-status { padding-block: 4px; }
+  #editNotice { margin-bottom: 5px; padding-block: 2px; }
+  #settingsContent { padding-block: 6px; }
 }

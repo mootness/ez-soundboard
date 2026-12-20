@@ -75,8 +75,10 @@ function readAppSettings() {
 function saveAppSettings() {
   try {
     fs.writeFileSync(APP_SETTINGS_PATH, JSON.stringify(appSettings, null, 2), 'utf-8')
+    return true
   } catch (e) {
     console.error('Failed to save app settings:', e)
+    return false
   }
 }
 
@@ -172,7 +174,7 @@ function writeConfig(config) {
 function serveBoard(request) {
   const url = new URL(request.url)
   if (url.host !== 'app' || request.method !== 'GET') return new Response(null, { status: 403 })
-  const assets = ['/index.html', '/styles.css', '/audio.js', '/discord-setup.js', '/board-ui.js', '/app.js']
+  const assets = ['/index.html', '/styles.css', '/audio.js', '/discord-setup.js', '/board-ui.js', '/editor.js', '/settings.js', '/app.js']
   if (!isStore) assets.push('/updates.js')
   if (assets.includes(url.pathname)) {
     return net.fetch(pathToFileURL(path.join(__dirname, 'renderer', url.pathname.slice(1))).href)
@@ -399,11 +401,19 @@ function closeActionMenuItem() {
 }
 
 function setCloseAction(action) {
+  if (!CLOSE_ACTIONS.includes(action)) return false
+  const previous = appSettings.closeAction
   appSettings.closeAction = action
-  saveAppSettings()
+  const saved = saveAppSettings()
+  if (!saved) {
+    appSettings.closeAction = previous
+    sendToWindow('show-info', 'Could not save the window closing preference.')
+  }
   // Rebuilt so both menus show the new setting
   tray?.setContextMenu(buildTrayMenu())
   createAppMenu()
+  sendToWindow('settings:close-changed', appSettings.closeAction)
+  return saved
 }
 
 // Shown once, the first time the window goes to the tray: otherwise closing it looks like
@@ -580,9 +590,15 @@ function releaseHotkeys() {
   hotkeyTimings.clear()
 }
 
-ipcMain.handle('hotkeys:set', (_, hotkeys, enabled) => {
+ipcMain.handle('hotkeys:set', (_, hotkeys, enabled, paused) => {
   releaseHotkeys()
   if (replacingBoard) return []
+  // Opening Settings releases keys. Keep the previous registration result
+  // available for diagnostics and label it as a snapshot.
+  if (enabled && paused) {
+    hotkeyStatus = { ...hotkeyStatus, enabled: true, paused: true }
+    return []
+  }
   const failed = []
   hotkeyStatus = { enabled: !!enabled, working: [], failed: [] }
   if (!enabled) return failed
@@ -611,11 +627,15 @@ function readRunningAsAdmin() {
 }
 
 function hotkeyDiagnostics() {
-  const { enabled, working, failed } = hotkeyStatus
+  const { enabled, paused, working, failed } = hotkeyStatus
   const list = (keys) => keys.length ? ` (${keys.join(', ')})` : ''
+  const registration = `${working.length} working${list(working)}${failed.length ? `, ${failed.length} not working${list(failed)}` : ''}`
+  const state = paused
+    ? 'paused' + (working.length + failed.length ? ', last registration: ' + registration : '')
+    : 'on, ' + registration
   return [
     enabled
-      ? `Global hotkeys: on, ${working.length} working${list(working)}${failed.length ? `, ${failed.length} not working${list(failed)}` : ''}`
+      ? 'Global hotkeys: ' + state
       : 'Global hotkeys: off (shortcuts only work while the window is active)',
     `Running as administrator: ${runningAsAdmin}`
   ]
@@ -630,13 +650,52 @@ const boardMenu = createBoardMenu({
     releaseHotkeys()
     startupNotice = `Imported ${pages} pages and ${tiles} tiles. ` +
       (missing.length ? `${missing.length} media files need relinking. ` : '') +
-      'Mic and global hotkeys are off. Check Audio setup.'
+      'Mic and global hotkeys are off. Check Settings → Audio.'
     mainWindow.webContents.reload()
   }
 })
 ipcMain.on('board:cancel', event => {
   if (event.sender === mainWindow?.webContents) boardMenu.cancel()
 })
+
+function copyDiagnostics() {
+  const hotkeys = hotkeyDiagnostics()
+  clipboard.writeText(updater ? updater.diagnosticInfo(hotkeys) :
+    [`EZ Soundboard ${storeVersion} (Microsoft Store${preview ? ' preview' : ''})`, ...hotkeys].join('\n'))
+  mainWindow?.webContents.send('show-info', 'Diagnostic info copied — paste it into your message')
+}
+
+function openPrivacy() {
+  return shell.openExternal(isStore
+    ? 'https://github.com/mootness/ez-soundboard/blob/feature/microsoft-store/docs/privacy.md'
+    : 'https://github.com/mootness/ez-soundboard/blob/v' + app.getVersion() + '/docs/privacy.md')
+    .then(() => true, () => {
+      sendToWindow('show-info', 'Could not open the privacy policy in your browser.')
+      return false
+    })
+}
+
+// Settings and the native menus use the same commands. No path, URL or
+// clipboard content comes from the renderer.
+function settingsCommand(channel, run) {
+  ipcMain.handle('settings:' + channel, (event, value) => {
+    const contents = mainWindow?.webContents
+    if (event.sender !== contents || event.senderFrame !== contents.mainFrame || contents.getURL() !== boardURL) {
+      throw new Error('Unknown settings window')
+    }
+    return run(value)
+  })
+}
+settingsCommand('info', () => ({
+  version: isStore ? storeVersion : app.getVersion(),
+  edition: isStore ? (preview ? 'Microsoft Store preview' : 'Microsoft Store') : 'Standalone',
+  closeAction: appSettings.closeAction,
+  trayAvailable: Boolean(tray)
+}))
+settingsCommand('close-action', setCloseAction)
+settingsCommand('transfer', mode => boardMenu.transfer(mode))
+settingsCommand('privacy', openPrivacy)
+settingsCommand('copy-diagnostics', copyDiagnostics)
 
 function createAppMenu() {
   const menu = Menu.buildFromTemplate([
@@ -683,12 +742,7 @@ function createAppMenu() {
         {
           // For support: the user pastes this wherever they're asking for help
           label: 'Copy Diagnostic Info',
-          click: () => {
-            const hotkeys = hotkeyDiagnostics()
-            clipboard.writeText(updater ? updater.diagnosticInfo(hotkeys) :
-              [`EZ Soundboard ${storeVersion} (Microsoft Store${preview ? ' preview' : ''})`, ...hotkeys].join('\n'))
-            mainWindow?.webContents.send('show-info', 'Diagnostic info copied — paste it into your message')
-          }
+          click: copyDiagnostics
         },
         { type: 'separator' },
         {
@@ -701,10 +755,7 @@ function createAppMenu() {
         },
         {
           label: 'Privacy Policy',
-          click: () => shell.openExternal(isStore
-            ? 'https://github.com/mootness/ez-soundboard/blob/feature/microsoft-store/docs/privacy.md'
-            : 'https://github.com/mootness/ez-soundboard/blob/v' + app.getVersion() + '/docs/privacy.md')
-            .catch(() => sendToWindow('show-info', 'Could not open the privacy policy in your browser.'))
+          click: openPrivacy
         },
         ...(updater ? [{
           label: 'Support on Ko-fi',

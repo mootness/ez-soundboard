@@ -10,6 +10,12 @@ const updates = process.argv.includes('--ez-store') ? {} : {
 
 contextBridge.exposeInMainWorld('api', {
   ...updates,
+  getAppInfo: () => ipcRenderer.invoke('settings:info'),
+  setCloseAction: action => ipcRenderer.invoke('settings:close-action', action),
+  onCloseAction: cb => ipcRenderer.on('settings:close-changed', (_, action) => cb(action)),
+  runBoardTransfer: mode => ipcRenderer.invoke('settings:transfer', mode),
+  copyDiagnostics: () => ipcRenderer.invoke('settings:copy-diagnostics'),
+  openPrivacy: () => ipcRenderer.invoke('settings:privacy'),
   onBoardProgress: cb => ipcRenderer.on('board:progress', (_, label, index, total) => cb(label, index, total)),
   cancelBoardTransfer: () => ipcRenderer.send('board:cancel'),
   getPathForFile: (file) => webUtils.getPathForFile(file),
@@ -29,6 +35,6 @@ contextBridge.exposeInMainWorld('api', {
   readMedia: (filePath) => ipcRenderer.invoke('media:read', filePath),
   getCallDucking: () => ipcRenderer.invoke('system:callDucking'),
   openSoundSettings: () => ipcRenderer.invoke('system:openSoundSettings'),
-  setGlobalHotkeys: (hotkeys, enabled) => ipcRenderer.invoke('hotkeys:set', hotkeys, enabled),
+  setGlobalHotkeys: (hotkeys, enabled, paused) => ipcRenderer.invoke('hotkeys:set', hotkeys, enabled, paused),
   onGlobalHotkey: (cb) => ipcRenderer.on('hotkeys:triggered', (_, shortcut) => cb(shortcut))
 })

@@ -4,14 +4,37 @@ This branch keeps Electron and the standalone GitHub release separate from a Win
 
 ## Board controls
 
-- **Routing and volume.** Select the output name at the upper left to change Output or Monitor. Hover there to see the full Windows names. **Clip volume** affects clips on both destinations. **Monitor** adjusts just the local copy. Open **Audio setup** for microphone gain or the Discord guide.
+- **Routing and volume.** Select the output name at the upper left to change Output or Monitor. Hover there to see the full Windows names. **Clip volume** affects clips on both destinations. **Monitor** adjusts just the local copy. Open **Settings → Microphone** for microphone gain or **Settings → Discord** for guided setup.
 - **Live playback.** Click a tile to start or stop it. A mint tile with a stop symbol is playing. Click the playing count in the footer to stop a specific clip on any page. **Stop Clips** leaves the microphone alone. Use **Mic live** to mute it.
 - **Pages and files.** Open the current page name to switch, rename or remove pages. **Add** offers a single clip, folder import and a new page. Adding a file to a full page starts a new one. Clicking the dashed **Add clip** tile uses its exact slot.
-- **Display.** Use the grid button next to Add to set tile size, show individual volume sliders, use full tile colors or show every empty slot. A new profile uses accent stripes and a single Add clip tile. Dragging reveals available destinations. These settings stay with this installation. Right-click, press F2 on a tile or use its three-dot button for clip options.
+- **Display.** Use the **Display** grid button to set tile size, show individual volume sliders, use full tile colors or show every empty slot. A new profile uses accent stripes and a single Add clip tile. Dragging reveals available destinations. These settings stay with this installation. Right-click, press F2 on a tile or use its three-dot button for clip options.
 - **Remove and undo.** Open the page picker and choose the bin next to a page. For a clip, open its options and choose Remove tile. Check the name before confirming. The original audio stays on disk. Use **Undo removal** in the footer to restore up to 20 removals in reverse order. Reloading, replacing the board or quitting clears this history. Export a backup for longer-term recovery.
 - **Recovery behavior.** Undo preserves subsequent edits and the current microphone and device settings. A reused slot sends the restored clip to a free slot or a new Recovered clips page. A shortcut assigned to a different tile after removal stays with its new owner.
-- **Keyboard controls.** Ctrl+F opens cross-page search unless already assigned to a clip. Use the arrow keys to move between tiles, Enter or Space to play or stop, and Tab to reach a visible volume slider. The keyboard button switches between **App only** and **Global**. Global hotkeys capture assigned keys in other apps. Clip shortcuts pause while typing into search and during dialogs.
+- **Keyboard controls.** Ctrl+F opens cross-page search unless already assigned to a clip. Use the arrow keys to move between tiles, Enter or Space to play or stop, and Tab to reach a visible volume slider. The keyboard button switches between **App only** and **Global**. Global hotkeys capture assigned keys in other apps. Clip shortcuts pause in Edit mode, while typing into search and during dialogs.
 - **Device changes.** If the saved route fails at startup, use **Audio setup** in the warning to choose another device or accept Default or Monitor off. Reconnecting an output does not automatically turn Mic back on.
+
+## Play and Edit
+
+EZ Soundboard opens in **Play**. Choose **Edit** on the toolbar to reveal empty slots and pause clip shortcuts, including Windows registrations. Clicking a clip or pressing Enter on a search result now opens its editor. Playing clips and a live microphone keep running. Use **Stop Clips** and **Mute Mic** independently in the editor or Settings. **Done** returns to Play. Escape closes the current dialog or clears a search first.
+
+- Change the name, volume, color, shortcut, source file, page and slot together. **Save changes** applies the draft. **Cancel** discards it. Dropping a file on an occupied tile also opens a draft.
+- Moving to a new page suggests a free slot when available. Approve a swap before using an occupied slot. Taking an existing shortcut also requires approval.
+- For a single edit in Play, open the tile menu and select **Edit clip**. Quick menu actions, inline volume controls and drag reordering still apply immediately. Removal has a separate confirmation and Undo.
+
+## Settings
+
+Preferences apply as you change them. Pick a section on the left, or use the dropdown in a compact window. The footer shows the current route. Hover for the full device names.
+
+| Section | What you can do |
+| --- | --- |
+| Audio | Choose Output and Monitor, adjust the mixer, try the test sound and review device warnings. |
+| Microphone | Select a microphone, set gain and noise reduction, and choose whether to remember a live mic. |
+| Discord | Check cable detection and launch the guided setup. |
+| Shortcuts | Find clips by name, page or key, resolve duplicates and change global hotkey registration. |
+| Appearance | Adjust tile size, sliders, colors and empty slots. These choices also appear under Display. |
+| General | Choose what closing the window does. Enable **Reopen my last page** to resume there on launch. The default is the first page. This preference leaves Windows startup and microphone consent unchanged. |
+| Backup & Restore | Use the same export, import, migration and recovery commands as the File menu. Review the [privacy and backup guidance](backups.md) before sharing anything. |
+| About | Check the edition and version, open the privacy policy or copy diagnostics. Paused global keys show their last registration result when available. |
 
 ## Test before opening Partner Center
 
@@ -39,7 +62,7 @@ For interactive testing, quit the standalone app from the tray so it releases it
 | Test | Expected result |
 | --- | --- |
 | No cable, Mic off | Add a local WAV or MP3. Click its tile, stop it, change volume and try Test sound. Default playback works. |
-| Guided Discord setup | Open Set up Discord from the board, Audio setup or Help. With no cable, verify the guide offers local playback and a device refresh. With a cable, check both device names and cancel before Apply. Reopen, apply and verify that voice requires a separate click. Use Discord's mic test outside a call to verify the chime and voice. The chime should skip Monitor. Confirm the saved route on restart. |
+| Guided Discord setup | Open Set up Discord from the board, Settings → Discord or Help. With no cable, verify the guide offers local playback and a device refresh. With a cable, check both device names and cancel before Apply. Reopen, apply and verify that voice requires a separate click. Use Discord's mic test outside a call to verify the chime and voice. The chime should skip Monitor. Confirm the saved route on restart. |
 | Backups and migration | Try migrating a copy of a standalone board. Export JSON and ZIP, move a test source file, import the ZIP, verify playback and restore the previous board. Check the global and mic switches before use. |
 | Global shortcuts | Bind an unused combination and enable Global hotkeys. Try it with another app focused, in the tray and in the target game. Test a conflict and confirm a clear warning. Quit and confirm the key is released. |
 | Optional VB-CABLE | Set Output to CABLE Input (sometimes Speakers (VB-Audio Virtual Cable)), Monitor to headphones, Discord input to CABLE Output and Discord playback to headphones. In a private test call check clips, a physical mic, both together and Monitor volume. Monitor should carry clips only. |

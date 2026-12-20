@@ -22,8 +22,8 @@
       </button>
     </div>
     <div class="header-right">
-      <button id="helpBtn" class="btn btn-secondary" title="Audio setup and help">
-        <span data-icon="settings"></span>Audio setup
+      <button id="helpBtn" class="btn btn-secondary" title="Settings and audio setup">
+        <span data-icon="settings"></span>Settings
       </button>
       <button id="micBtn" class="btn btn-secondary" aria-pressed="false" aria-label="Enable microphone" disabled>
         <span data-icon="micOff"></span><span id="micLabel">Mic off</span>
@@ -63,6 +63,9 @@
     <button id="displayBtn" class="btn btn-secondary" popovertarget="displayPanel" aria-label="Display preferences" title="Display preferences">
       <span data-icon="display"></span><span class="wide-label">Display</span>
     </button>
+    <button id="editModeBtn" class="btn btn-secondary" aria-pressed="false" title="Edit clips without playing them">
+      <span data-icon="pencil"></span><span id="editModeLabel">Edit</span>
+    </button>
     <button id="addBtn" class="btn btn-primary" popovertarget="addPanel" title="Add clips, a folder or a page">
       <span data-icon="plus"></span>Add
     </button>
@@ -91,15 +94,17 @@
       <p>Monitor plays a local copy of clips only. Changing Output turns Mic off.</p>
     </div>
     <div class="panel" popover id="displayPanel" aria-label="Display preferences">
-      <h3>Tile size</h3>
-      <div class="size-toggle" role="group" aria-label="Tile size">
-        <button class="size-btn" data-size="small" title="Small — 25 slots">Small</button>
-        <button class="size-btn" data-size="medium" title="Medium — 20 slots">Medium</button>
-        <button class="size-btn" data-size="large" title="Large — 12 slots">Large</button>
+      <div id="displayOptions">
+        <h3>Tile size</h3>
+        <div class="size-toggle" role="group" aria-label="Tile size">
+          <button class="size-btn" data-size="small" title="Small — 25 slots">Small</button>
+          <button class="size-btn" data-size="medium" title="Medium — 20 slots">Medium</button>
+          <button class="size-btn" data-size="large" title="Large — 12 slots">Large</button>
+        </div>
+        <label><input type="checkbox" id="showSliders" />Show clip volume sliders</label>
+        <label><input type="checkbox" id="fullColors" />Use full tile colors</label>
+        <label><input type="checkbox" id="emptySlots" />Show all empty slots</label>
       </div>
-      <label><input type="checkbox" id="showSliders" />Show clip volume sliders</label>
-      <label><input type="checkbox" id="fullColors" />Use full tile colors</label>
-      <label><input type="checkbox" id="emptySlots" />Show all empty slots</label>
     </div>
     <div class="panel" popover id="addPanel" aria-label="Add to soundboard">
       <button class="panel-action" id="addClipBtn"><span data-icon="note"></span>Add clip…</button>
@@ -112,6 +117,8 @@
     <span id="routeMessage" role="alert"></span>
     <button id="reviewRoute" class="btn btn-secondary btn-sm">Audio setup</button>
   </div>
+
+  <div id="editNotice" hidden><strong>Edit mode</strong> <span>Choose a clip to edit or drag it to move.</span> <span>Hotkeys paused.</span></div>
 
   <!-- Tile grid -->
   <main class="tile-grid" id="tileGrid">
@@ -143,6 +150,7 @@
   <div id="contextMenu" class="context-menu hidden">
     <div class="context-menu-section" id="ctxTileName"></div>
     <div class="context-divider"></div>
+    <button class="context-item" id="ctxEdit"><span data-icon="settings"></span> Edit clip…</button>
     <button class="context-item" id="ctxRename"><span data-icon="pencil"></span> Rename label</button>
     <button class="context-item" id="ctxSetShortcut"><span data-icon="keys"></span> Set shortcut key</button>
     <button class="context-item" id="ctxChangeFile"><span data-icon="note"></span> Change audio file</button>
@@ -160,6 +168,50 @@
     <button class="context-item" id="ctxShowInFolder"><span data-icon="folder"></span> Show in folder</button>
     <button class="context-item context-danger" id="ctxDelete"><span data-icon="trash"></span> Remove tile…</button>
   </div>
+
+  <!-- Edits are staged separately from the board until Save. -->
+  <dialog id="clipEditor" class="work-dialog" aria-labelledby="editClipTitle">
+    <header class="work-heading">
+      <h2 id="editClipTitle"><span data-icon="pencil"></span>Edit clip</h2>
+      <div class="work-live">
+        <button class="btn btn-sm btn-danger" data-mute hidden>Mute Mic</button>
+        <button class="btn btn-sm btn-secondary" data-stop hidden>Stop Clips</button>
+      </div>
+    </header>
+    <div class="work-scroll">
+      <label for="editName" class="field-name">Clip name</label>
+      <input id="editName" type="text" maxlength="120" autocomplete="off" aria-describedby="editError" autofocus />
+      <p id="editError" role="alert" hidden></p>
+      <div class="file-line">
+        <span id="editFileName"></span>
+        <button id="editReplace" class="guide-link">Change file…</button>
+      </div>
+      <div class="edit-line">
+        <label class="field-name" for="editVolume">Volume</label>
+        <input type="range" id="editVolume" min="0" max="200" />
+        <output id="editVolumeValue" for="editVolume"></output>
+      </div>
+      <div class="edit-line">
+        <span class="field-name" id="editColorLabel">Color</span>
+        <div class="color-swatches" id="editColors" role="group" aria-labelledby="editColorLabel"></div>
+      </div>
+      <div class="edit-line">
+        <span class="field-name">Shortcut</span>
+        <button id="editKey" class="btn btn-secondary btn-sm"></button>
+        <button id="editClearKey" class="guide-link">Clear</button>
+      </div>
+      <div class="edit-location">
+        <label><span class="field-name">Page</span><select id="editPage" class="audio-output-select"></select></label>
+        <label><span class="field-name">Slot</span><select id="editSlot" class="audio-output-select"></select></label>
+      </div>
+      <label id="editConsent" hidden><input type="checkbox" id="editApprove" /><span id="editWarning" role="status"></span></label>
+    </div>
+    <div class="work-actions">
+      <button id="editRemove" class="guide-link"><span data-icon="trash"></span> Remove…</button>
+      <button id="editCancel" class="btn btn-secondary">Cancel</button>
+      <button id="editSave" class="btn btn-primary">Save changes</button>
+    </div>
+  </dialog>
 
   <dialog id="removeDialog" class="modal" aria-labelledby="removeTitle" aria-describedby="removeDetails">
     <h3 id="removeTitle"></h3>
@@ -199,9 +251,10 @@
       <h3 id="shortcutHeading">Set Shortcut Key</h3>
       <p class="shortcut-modal-for" id="shortcutModalFor"></p>
       <div class="shortcut-capture-box" id="shortcutCaptureBox" tabindex="0" autofocus>
-        <span id="shortcutCaptureLabel">Press any key&hellip;</span>
+        <span id="shortcutCaptureLabel" role="status">Press any key&hellip;</span>
       </div>
       <p class="shortcut-hint">Tip: use letters, numbers, F-keys, or Space.<br>Hold Ctrl, Alt, or Shift for combos like Alt+1.<br>Escape cancels.</p>
+      <button id="replaceShortcut" class="btn btn-secondary" hidden>Reassign shortcut</button>
       <label class="shortcut-global"><input type="checkbox" id="shortcutGlobalBox" /> Also work in games and other apps (Global hotkeys)</label>
       <p class="shortcut-global-note" id="shortcutGlobalNote"></p>
       <div class="modal-actions">
@@ -211,61 +264,142 @@
     </div>
   </dialog>
 
-  <!-- Audio setup -->
-  <dialog id="helpModal" class="modal-overlay hidden" aria-labelledby="setupHeading">
-    <div class="modal modal-wide setup-modal">
-      <div class="setup-heading">
-        <h3 id="setupHeading"><span data-icon="phones"></span> Audio setup</h3>
-        <button id="guideFromSetup" class="btn btn-secondary btn-sm">Set up Discord…</button>
+  <!-- Shared settings. The toolbar's device, mixer and display controls move
+       into their sections while the dialog is open. -->
+  <dialog id="helpModal" class="work-dialog hidden" aria-labelledby="setupHeading">
+    <header class="work-heading">
+      <h2 id="setupHeading"><span data-icon="settings"></span>Settings</h2>
+      <div class="work-live">
+        <button class="btn btn-sm btn-danger" data-mute hidden>Mute Mic</button>
+        <button class="btn btn-sm btn-secondary" data-stop hidden>Stop Clips</button>
       </div>
-      <div class="help-section" id="setupDevices">
-        <p class="help-intro">For local playback, leave Output on Default and Monitor off. Choose a second device to hear a separate copy of the clips.</p>
+      <button id="helpCloseBtn" class="btn btn-secondary btn-sm" title="Close settings (Esc)">Done</button>
+    </header>
+    <div class="settings-frame">
+      <nav id="settingsNav" aria-label="Settings sections">
+        <button data-section="audio" aria-controls="section-audio"><span data-icon="volume"></span>Audio</button>
+        <button data-section="voice" aria-controls="section-voice"><span data-icon="mic"></span>Microphone</button>
+        <button data-section="discord" aria-controls="section-discord"><span data-icon="phones"></span>Discord</button>
+        <button data-section="keys" aria-controls="section-keys"><span data-icon="keys"></span>Shortcuts</button>
+        <button data-section="appearance" aria-controls="section-appearance"><span data-icon="display"></span>Appearance</button>
+        <button data-section="general" aria-controls="section-general"><span data-icon="settings"></span>General</button>
+        <button data-section="backups" aria-controls="section-backups"><span data-icon="folder"></span>Backup &amp; Restore</button>
+        <button data-section="about" aria-controls="section-about"><span data-icon="info"></span>About</button>
+      </nav>
+      <select id="settingsSelect" class="audio-output-select" aria-label="Settings section"></select>
+      <div class="work-scroll" id="settingsContent" tabindex="0">
+        <section id="section-audio">
+          <h3>Audio</h3>
+          <p>Send clips to Output. Use Monitor to hear a separate copy in your headphones.</p>
+          <div id="setupDevices"></div>
+          <div id="setupMixer"></div>
+          <div class="setup-checks" id="setupChecks"></div>
+          <div class="settings-group">
+            <label class="setup-toggle"><input type="checkbox" id="autoLevel" checked /> Even out clip volumes (auto-level)</label>
+            <p class="setup-note">Each clip is measured once and played at the same loudness. Tile and master volumes go up to 200% on top of that, and a limiter stops loud settings from distorting.</p>
+            <div class="setup-row">
+              <span class="setup-label">Output level</span>
+              <div class="meter setup-control"><div class="meter-fill" id="outMeter"></div></div>
+              <button id="testToneBtn" class="btn btn-secondary btn-sm" title="Play a short chime on Output and Monitor">Test sound</button>
+            </div>
+            <p id="testResult" role="status"></p>
+          </div>
+          <button class="guide-link" data-go="discord">Set up Discord →</button>
+        </section>
+        <section id="section-voice" hidden>
+          <h3>Microphone</h3>
+          <p id="voiceDestination"></p>
+          <label class="setup-toggle"><input type="checkbox" id="micEnabled" disabled /> Mix my microphone into Output</label>
+          <label class="setup-toggle"><input type="checkbox" id="micRemember" aria-describedby="micRememberNote" disabled /> Remember microphone state</label>
+          <p id="micRememberNote" class="setup-note">Off by default. If you leave Mic on, it can start automatically next time only with the same selected Output device.</p>
+          <div class="setup-row">
+            <label for="micDevice" class="setup-label">Microphone</label>
+            <select id="micDevice" class="audio-output-select setup-control"></select>
+          </div>
+          <div class="setup-row">
+            <label for="micVolume" class="setup-label">Mic volume</label>
+            <input type="range" id="micVolume" class="setup-control" min="0" max="200" value="100" />
+            <span class="setup-value" id="micVolumeValue">100%</span>
+          </div>
+          <label class="setup-toggle"><input type="checkbox" id="micNoise" checked /> Reduce background noise</label>
+          <div class="setup-row">
+            <span class="setup-label">Mic level</span>
+            <div class="meter setup-control"><div class="meter-fill" id="micMeter"></div></div>
+          </div>
+          <div id="voiceChecks" class="setup-checks" role="status"></div>
+          <p>Use headphones to prevent feedback. Mic stays live in the tray. Stop Clips leaves it on.</p>
+        </section>
+        <section id="section-discord" hidden>
+          <h3>Discord</h3>
+          <p>Connect a virtual cable, choose headphones and check what Discord receives. Voice is optional.</p>
+          <div class="settings-card">
+            <strong id="settingsCable"></strong>
+            <p id="settingsCableNote"></p>
+            <button id="guideFromSetup" class="btn btn-primary">Set up Discord…</button>
+            <button id="settingsRefresh" class="guide-link">Refresh devices</button>
+          </div>
+          <h4>Check your connection</h4>
+          <p>In Discord, open Voice &amp; Video and select the cable’s recording endpoint as Input Device. Choose headphones for Output Device. Try the test chime in the guide during Discord’s mic test.</p>
+          <p>To keep talking through EZ Soundboard, minimize it to the tray with Mic on. Before quitting, switch Discord’s input back to your physical microphone.</p>
+        </section>
+        <section id="section-keys" hidden>
+          <h3>Shortcuts</h3>
+          <label class="setup-toggle"><input type="checkbox" id="settingsGlobal" /> Enable global hotkeys</label>
+          <p>Global hotkeys capture assigned keys across other apps. Prefer combinations such as Alt+1. Shortcuts pause during Edit mode, in dialogs and while typing in search.</p>
+          <p id="settingsKeyStatus" role="status"></p>
+          <input type="search" id="shortcutFilter" placeholder="Find a clip, page or shortcut" aria-label="Filter shortcuts" />
+          <div id="settingsKeyList"></div>
+        </section>
+        <section id="section-appearance" hidden>
+          <h3>Appearance</h3>
+          <p>Adjust tile density and choose which controls stay visible on the board.</p>
+          <div id="settingsDisplay" class="settings-card"></div>
+          <p>Drag a clip to reveal all available slots. Changing tile size preserves your sounds and their order.</p>
+        </section>
+        <section id="section-general" hidden>
+          <h3>General</h3>
+          <div class="settings-card">
+            <h4>When EZ Soundboard opens</h4>
+            <label class="setup-toggle"><input type="checkbox" id="rememberPage" /> Reopen my last page</label>
+            <p>Otherwise the first page opens. Every launch starts in Play mode. Manage microphone startup separately.</p>
+            <button data-go="voice" class="guide-link">Microphone preferences →</button>
+          </div>
+          <label for="closePreference" class="field-name">When closing the window</label>
+          <select id="closePreference" class="audio-output-select" disabled>
+            <option value="ask">Ask every time</option>
+            <option value="tray">Minimize to tray</option>
+            <option value="quit">Quit EZ Soundboard</option>
+          </select>
+          <p id="closeHint">In the tray, Mic can keep sending voice and active global hotkeys keep working. Quit stops both.</p>
+        </section>
+        <section id="section-backups" hidden>
+          <h3>Backup &amp; Restore</h3>
+          <p>Backups are unencrypted. Use a private location. A portable backup includes complete media files, including any video tracks.</p>
+          <div class="settings-card transfer-options">
+            <button data-transfer="export">Export soundboard…<small>Choose a portable ZIP with audio or a JSON file with links.</small></button>
+            <button data-transfer="import">Import soundboard…<small>Review a ZIP or JSON backup before replacing your board.</small></button>
+            <button data-transfer="legacy">Migrate from a standalone installation…<small>Choose the earlier installation’s soundboard.json.</small></button>
+            <button data-transfer="history">Restore previous board…<small>Choose a local snapshot saved before a replacement.</small></button>
+          </div>
+          <p>Replacing your board stops playback, resets the audio route and turns off Mic and global hotkeys.</p>
+        </section>
+        <section id="section-about" hidden>
+          <h3>About</h3>
+          <div class="settings-card">
+            <h4>EZ Soundboard</h4>
+            <p id="settingsVersion"></p>
+            <p id="editionUpdates"></p>
+            <button class="guide-link" id="settingsPrivacy">Open privacy policy ↗</button>
+          </div>
+          <h4>Support</h4>
+          <p>Copy version, hotkey registration and app privilege information to your clipboard. Review it before sharing.</p>
+          <button id="settingsCopy" class="btn btn-secondary">Copy diagnostic info</button>
+        </section>
       </div>
-
-      <div class="setup-checks" id="setupChecks"><!-- Rendered by JS --></div>
-
-      <div class="help-section setup-section">
-        <div class="help-step-title"><span data-icon="mic"></span> Your voice</div>
-        <label class="setup-toggle"><input type="checkbox" id="micEnabled" disabled /> Mix my microphone into Output</label>
-        <label class="setup-toggle"><input type="checkbox" id="micRemember" aria-describedby="micRememberNote" disabled /> Remember microphone state</label>
-        <p id="micRememberNote" class="setup-note">Off by default. If you leave Mic on, it can start automatically next time only with the same selected Output device.</p>
-        <div class="setup-row">
-          <label for="micDevice" class="setup-label">Microphone</label>
-          <select id="micDevice" class="audio-output-select setup-control"></select>
-        </div>
-        <div class="setup-row">
-          <label for="micVolume" class="setup-label">Mic volume</label>
-          <input type="range" id="micVolume" class="setup-control" min="0" max="200" value="100" />
-          <span class="setup-value" id="micVolumeValue">100%</span>
-        </div>
-        <label class="setup-toggle"><input type="checkbox" id="micNoise" checked /> Reduce background noise</label>
-        <div class="setup-row">
-          <span class="setup-label">Mic level</span>
-          <div class="meter setup-control"><div class="meter-fill" id="micMeter"></div></div>
-        </div>
-        <p class="setup-note">Use headphones to avoid feedback. <strong>Mic stays live in the tray. Stop Clips leaves Mic on.</strong> Click Mic or right-click the tray icon to mute.</p>
-      </div>
-
-      <div class="help-section setup-section">
-        <div class="help-step-title"><span data-icon="volume"></span> Volume</div>
-        <label class="setup-toggle"><input type="checkbox" id="autoLevel" checked /> Even out clip volumes (auto-level)</label>
-        <p class="setup-note">Each clip is measured once and played at the same loudness. Tile and master volumes go up to 200% on top of that, and a limiter stops loud settings from distorting.</p>
-        <div class="setup-row">
-          <span class="setup-label">Output level</span>
-          <div class="meter setup-control"><div class="meter-fill" id="outMeter"></div></div>
-          <button id="testToneBtn" class="btn btn-secondary btn-sm" title="Play a short chime on Output and Monitor">Test sound</button>
-        </div>
-      </div>
-
-      <div class="help-section setup-section">
-        <div class="help-step-title">Optional voice chat routing</div>
-        <p>If you already have a virtual audio device, select its playback side as Output and its recording side as your chat app’s microphone. Choose headphones for Monitor and chat playback.</p>
-        <p class="setup-note">With VB-CABLE, select <strong>CABLE Input</strong> or <strong>Speakers (VB-Audio Virtual Cable)</strong> here and <strong>CABLE Output</strong> as the input in Discord. For your voice, select a physical microphone above and enable mixing. Check the mix with a private mic test before joining a call.</p>
-      </div>
-
-      <div class="modal-actions">
-        <button id="helpCloseBtn" class="btn btn-primary">Got it</button>
-      </div>
+    </div>
+    <div class="settings-status">
+      <span role="status" id="settingsStatus">Preferences save automatically.</span>
+      <span id="settingsRoute"></span>
     </div>
   </dialog>
 
@@ -349,6 +483,8 @@
   <script src="audio.js"></script>
   <script src="discord-setup.js"></script>
   <script src="board-ui.js"></script>
+  <script src="editor.js"></script>
+  <script src="settings.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
