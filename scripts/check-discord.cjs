@@ -19,6 +19,9 @@ async function exerciseGuide() {
   const a = { kind: 'audiooutput', label: 'CABLE-A Input (VB-Audio Cable A)', deviceId: 'a-play' }
   const b = { kind: 'audioinput', label: 'CABLE-B Output (VB-Audio Cable B)', deviceId: 'b-rec' }
   const pair = [playback, recording, voice]
+  const swap = document.getElementById('swapOutputs')
+  const status = id => document.getElementById(id + 'Status').textContent
+  check(swap.disabled, 'Cannot swap Default with Monitor off')
   check(!discordSetup.findPairs([a, b]).length, 'Do not mix CABLE-A with B')
   check(!discordSetup.findPairs([...pair, { ...recording, deviceId: 'duplicate' }]).length, 'Reject ambiguous pair')
   const retry = () => $('Rescan').onclick()
@@ -50,6 +53,8 @@ async function exerciseGuide() {
     $('Next').click()
     await $('Next').onclick()
     check(!$('Test').hidden && selectedSinkId === out.deviceId && !micSettings.enabled, 'Apply starts muted')
+    check(status('output') === 'VB-CABLE' && audioOutputSelect.title.includes(playback.label) &&
+      status('monitor') === 'Off' && swap.disabled, 'Bar shows the applied route and full endpoint tooltip')
     $('Chime').click()
     let signal = false
     for (let n = 0; n < 30 && !signal; n++) {
@@ -64,6 +69,7 @@ async function exerciseGuide() {
     $('Enable').click()
     for (let n = 0; n < 100 && !audioEngine.micActive(); n++) await new Promise(r => setTimeout(r, 20))
     check(audioEngine.micActive() && !$('Live').hidden && !micSettings.remember, 'Mic only on request, no opt-in change')
+    check(status('input') === voice.label && micDeviceSelect.value === input.deviceId, 'Bar reflects the guided mic choice')
     check(micStatus.textContent === 'Mic live → VB-CABLE' && micStatus.title.includes(playback.label),
       'Keep cable name readable while retaining the full playback endpoint')
     visible = [playback, voice]
@@ -83,8 +89,24 @@ async function exerciseGuide() {
     visible = pair
     await populateAudioDevices()
     check(routeWarning.hidden && !micSettings.enabled, 'Reconnection clears warning without enabling voice')
+    micDeviceSelect.value = ''
+    micDeviceSelect.dispatchEvent(new Event('change'))
+    check(!micSettings.enabled && !audioEngine.micActive() && status('input') === 'Default microphone',
+      'Choosing an input while muted must not start voice')
+    await openSetup('voice')
+    check(document.getElementById('setupMicDevice').contains(micDeviceSelect) && micDeviceSelect.value === '',
+      'Settings uses the same mic input as the bar')
+    micDeviceSelect.value = input.deviceId
+    micDeviceSelect.dispatchEvent(new Event('change'))
+    closeSetup()
+    check(document.getElementById('deviceBar').contains(micDeviceSelect) && status('input') === voice.label,
+      'Settings returns the updated mic to the bar')
+    check(boardUI.deviceName('Headphones (2- Arctis Pro Wireless Game) (1038:1294)').startsWith('Game · ') &&
+      boardUI.deviceName('Headphones (2- Arctis Pro Wireless Chat)').startsWith('Chat · '),
+      'Distinguish Game and Chat before truncation')
     const saved = await window.api.readConfig()
-    check(saved.settings.audioOutputDeviceId === out.deviceId && !saved.settings.mic.enabled, 'Persist approved route only')
+    check(saved.settings.audioOutputDeviceId === out.deviceId && saved.settings.mic.deviceId === input.deviceId &&
+      !saved.settings.mic.enabled, 'Persist approved route only')
     return true
   } finally {
     md.enumerateDevices = enumerate

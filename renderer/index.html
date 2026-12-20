@@ -10,16 +10,42 @@
 <body>
 
   <header class="app-header">
-    <div class="header-center">
-      <button id="routeBtn" class="route" popovertarget="devicePanel" title="Choose Output and Monitor">
-        <span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="route-copy">
-          <span id="micStatus" role="status" aria-live="polite"></span>
-          <span id="outputStatus">Default output</span>
-          <span id="monitorStatus">Monitor off</span>
-        </span>
+    <div class="header-center" aria-hidden="true">
+      <span class="brand-bars"><i></i><i></i><i></i><i></i></span>
+      <span class="compact-heading">Audio devices</span>
+    </div>
+    <div id="deviceBar" role="group" aria-label="Audio devices">
+      <div class="audio-device-group">
+        <div class="audio-device-row">
+          <label for="audioOutputSelect" class="audio-device-label"><span data-icon="volume"></span>Output</label>
+          <span id="outputStatus" class="device-name" aria-hidden="true">Default</span>
+          <span data-icon="down"></span>
+          <select id="audioOutputSelect" class="audio-output-select" aria-describedby="outputHint" disabled>
+            <option value="">Default</option>
+          </select>
+          <span id="outputHint" hidden>Plays clips and your voice when Mic is on. Changing Output turns Mic off.</span>
+        </div>
+        <button id="swapOutputs" aria-label="Swap Output and Monitor" disabled>
+          <span data-icon="swap"></span>
+        </button>
+        <div class="audio-device-row">
+          <label for="audioMonitorSelect" class="audio-device-label"><span data-icon="phones"></span>Monitor</label>
+          <span id="monitorStatus" class="device-name" aria-hidden="true">Off</span>
+          <span data-icon="down"></span>
+          <select id="audioMonitorSelect" class="audio-output-select" aria-describedby="monitorHint" disabled>
+            <option value="">Off</option>
+          </select>
+          <span id="monitorHint" hidden>Plays a second copy of clips only.</span>
+        </div>
+      </div>
+      <div class="audio-device-row" id="micDeviceRow">
+        <label for="micDevice" class="audio-device-label"><span data-icon="mic"></span>Mic input</label>
+        <span id="inputStatus" class="device-name" aria-hidden="true">Default</span>
         <span data-icon="down"></span>
-      </button>
+        <select id="micDevice" class="audio-output-select" disabled>
+          <option value="">Default microphone</option>
+        </select>
+      </div>
     </div>
     <div class="header-right">
       <button id="helpBtn" class="btn btn-secondary" title="Settings and audio setup">
@@ -40,11 +66,12 @@
       <input type="range" id="masterVolume" min="0" max="200" value="100" />
       <output id="masterVolumeValue" for="masterVolume">100%</output>
     </div>
+    <span id="micStatus" role="status" aria-live="polite"></span>
     <div class="master-volume" id="monitorVolumeGroup" title="Adjust local clip volume without changing Output">
       <label for="monitorVolume"><span data-icon="phones"></span>Monitor</label>
       <input type="range" id="monitorVolume" min="0" max="200" value="100" />
       <output id="monitorVolumeValue" for="monitorVolume">100%</output>
-      <button id="chooseMonitor" popovertarget="devicePanel">Choose device</button>
+      <span id="monitorVolumeNote">Off</span>
     </div>
   </div>
 
@@ -74,24 +101,6 @@
       <h3>Pages</h3>
       <div class="page-tabs" id="pageTabs"></div>
       <button class="panel-action page-tab-add"><span data-icon="plus"></span>New page</button>
-    </div>
-    <div class="panel" popover id="devicePanel" aria-label="Audio routing">
-      <h3>Audio routing</h3>
-      <div class="audio-device-group">
-        <div class="audio-device-row">
-          <label for="audioOutputSelect" class="audio-device-label"><span data-icon="volume"></span>Output</label>
-          <select id="audioOutputSelect" class="audio-output-select" title="Output for clips and optional microphone">
-            <option value="">Default</option>
-          </select>
-        </div>
-        <div class="audio-device-row">
-          <label for="audioMonitorSelect" class="audio-device-label"><span data-icon="phones"></span>Monitor</label>
-          <select id="audioMonitorSelect" class="audio-output-select" title="Optional second device for clips only">
-            <option value="">Off</option>
-          </select>
-        </div>
-      </div>
-      <p>Monitor plays a local copy of clips only. Changing Output turns Mic off.</p>
     </div>
     <div class="panel" popover id="displayPanel" aria-label="Display preferences">
       <div id="displayOptions">
@@ -312,10 +321,7 @@
           <label class="setup-toggle"><input type="checkbox" id="micEnabled" disabled /> Mix my microphone into Output</label>
           <label class="setup-toggle"><input type="checkbox" id="micRemember" aria-describedby="micRememberNote" disabled /> Remember microphone state</label>
           <p id="micRememberNote" class="setup-note">Off by default. If you leave Mic on, it can start automatically next time only with the same selected Output device.</p>
-          <div class="setup-row">
-            <label for="micDevice" class="setup-label">Microphone</label>
-            <select id="micDevice" class="audio-output-select setup-control"></select>
-          </div>
+          <div id="setupMicDevice"></div>
           <div class="setup-row">
             <label for="micVolume" class="setup-label">Mic volume</label>
             <input type="range" id="micVolume" class="setup-control" min="0" max="200" value="100" />

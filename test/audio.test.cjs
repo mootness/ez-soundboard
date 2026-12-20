@@ -115,6 +115,49 @@ test('Monitor returns to the selected headphones after Output temporarily matche
   assert.deepEqual(clips, ['cable', 'headphones'])
 })
 
+test('swapping two outputs stops live voice and sends the next mic only to the new main output', async () => {
+  const first = fakeStream()
+  const second = fakeStream()
+  const streams = [first, second]
+  const { engine, clips, mics, contexts, tones } = fixture(async () => streams.shift())
+  await engine.setOutput('main', 'cable')
+  await engine.setOutput('monitor', 'phones')
+  await engine.startMic(options)
+  assert.equal(engine.swapOutputs(), true)
+  assert.equal(engine.micActive(), false)
+  assert.equal(first.track.stopped, true)
+  engine.playTestTone({ outputOnly: true })
+  assert.deepEqual(tones, ['phones', 'phones'])
+  await engine.startMic(options)
+  assert.deepEqual(mics, ['cable', 'phones'])
+  await engine.play('test.wav', 1).start()
+  assert.equal(engine.swapOutputs(), true)
+  assert.equal(second.track.stopped, true)
+  await engine.play('test.wav', 1).start()
+  assert.deepEqual(clips, ['phones', 'cable', 'cable', 'phones'])
+  assert.equal(contexts.length, 2)
+})
+
+test('swap needs two distinct explicit, working playback devices', async () => {
+  const { engine, contexts, clips } = fixture()
+  await engine.setOutput('monitor', 'phones')
+  assert.equal(engine.swapOutputs(), false)
+  await engine.setOutput('main', 'communications')
+  assert.equal(engine.swapOutputs(), false)
+  await engine.setOutput('main', 'phones')
+  assert.equal(engine.swapOutputs(), false)
+  await engine.setOutput('main', 'cable')
+  contexts[0].sinkId = 'unexpected'
+  assert.equal(engine.swapOutputs(), false)
+  contexts[0].sinkId = 'phones'
+  await contexts[0].close()
+  assert.equal(engine.swapOutputs(), false)
+  await engine.setOutput('monitor', null)
+  assert.equal(engine.swapOutputs(), false)
+  await engine.play('test.wav', 1).start()
+  assert.deepEqual(clips, ['cable'])
+})
+
 test('a disconnected input clears the live stream and notifies the board', async () => {
   const stream = fakeStream()
   const { engine } = fixture(async () => stream)

@@ -1188,11 +1188,11 @@ function toAccelerator(shortcut) {
   return key ? [...parts, key].join('+') : null
 }
 
-// Let typed keys reach dialogs and search, even if a letter is a global shortcut.
+// Let typed keys reach dialogs, device lists and search, even when assigned to clips.
 // When switching out of a search to a game, resume registration in the background.
 function hotkeysPaused() {
   return clipEditor.editing || !!document.querySelector('dialog[open]') ||
-    (document.hasFocus() && document.activeElement === searchInput)
+    (document.hasFocus() && (document.activeElement === searchInput || document.activeElement.matches('#deviceBar select')))
 }
 
 // Registration and the event handler both guard against in-flight callbacks.
@@ -1224,7 +1224,7 @@ const dialogObserver = new MutationObserver(() => syncGlobalHotkeys())
 for (const dialog of document.querySelectorAll('dialog')) {
   dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] })
 }
-for (const target of [searchInput, window]) {
+for (const target of [searchInput, window, ...document.querySelectorAll('#deviceBar select')]) {
   target.addEventListener('focus', syncGlobalHotkeys)
   target.addEventListener('blur', syncGlobalHotkeys)
 }
@@ -1662,7 +1662,30 @@ let refreshPending = false
 let deviceScan = 0
 const routeWarning = document.getElementById('routeWarning')
 const routeMessage = document.getElementById('routeMessage')
-const outputStatus = document.getElementById('outputStatus')
+const swapOutputsBtn = document.getElementById('swapOutputs')
+
+function canSwapOutputs() {
+  const available = id => isFixedOutput(id) && audioDevices.outputs.some(d => d.deviceId === id)
+  return !startingUp && !switchingRoute && selectedSinkId !== monitorSinkId &&
+    available(selectedSinkId) && available(monitorSinkId)
+}
+
+function updateDeviceBar() {
+  function show(select, status, hint) {
+    const label = select.selectedOptions[0]?.text || ''
+    document.getElementById(status).textContent = boardUI.deviceName(label)
+    select.title = label + '\n' + hint
+  }
+  show(audioOutputSelect, 'outputStatus', 'Clips and live voice. Changing Output turns Mic off.')
+  show(audioMonitorSelect, 'monitorStatus', 'A second copy of clips only.')
+  show(micDeviceSelect, 'inputStatus', micSettings.enabled
+    ? 'Changing input switches your live microphone.' : 'Choose a microphone. Mic stays off.')
+  swapOutputsBtn.disabled = !canSwapOutputs()
+  swapOutputsBtn.title = swapOutputsBtn.disabled
+    ? 'Choose two different playback devices to swap Output and Monitor.'
+    : 'Swap Output and Monitor. Stops clips and turns Mic off.'
+  document.getElementById('monitorVolumeNote').textContent = monitorSinkId ? 'Same as Output' : 'Off'
+}
 
 // Keep a fallback visible across saves and relaunches until the user chooses
 // a working device or explicitly accepts Default / Off in Audio setup.
@@ -1683,7 +1706,8 @@ function acceptFallback(name) {
 
 function setSwitchingRoute(busy) {
   switchingRoute = busy
-  audioOutputSelect.disabled = audioMonitorSelect.disabled = busy
+  audioOutputSelect.disabled = audioMonitorSelect.disabled = micDeviceSelect.disabled = startingUp || busy
+  swapOutputsBtn.disabled = !canSwapOutputs()
   micBtn.disabled = micEnabledBox.disabled = startingUp || (busy && !micSettings.enabled)
   if (!busy && refreshPending) {
     refreshPending = false
@@ -1759,6 +1783,29 @@ async function switchOutput(name, select) {
 audioOutputSelect.addEventListener('change', () => switchOutput('main', audioOutputSelect))
 audioMonitorSelect.addEventListener('change', () => switchOutput('monitor', audioMonitorSelect))
 
+swapOutputsBtn.addEventListener('click', async () => {
+  if (!canSwapOutputs()) return
+  const oldOutput = selectedSinkId
+  const oldMonitor = monitorSinkId
+  setSwitchingRoute(true)
+  try {
+    stopAll()
+    if (micSettings.enabled) await setMicEnabled(false)
+    if (!audioEngine.swapOutputs()) {
+      setInfo('Could not swap devices. Mic is off. Check the selected outputs.')
+      return
+    }
+    recordRoute('main', oldMonitor)
+    recordRoute('monitor', oldOutput)
+    audioOutputSelect.value = selectedSinkId
+    audioMonitorSelect.value = monitorSinkId
+    if (await saveConfig()) setInfo('Output and Monitor swapped. Mic is off.')
+  } finally {
+    setSwitchingRoute(false)
+    refreshSetup()
+  }
+})
+
 // ── Microphone Passthrough ────────────────────
 // Mixes the user's real mic into the Output, so with Discord's input set to the cable, Discord
 // hears both their voice and the clips.
@@ -1780,13 +1827,8 @@ function micErrorMessage(e) {
 
 let micIssue = ''
 
-function hasFixedOutput() {
-  // Windows can redirect either default alias to a different physical device.
-  return Boolean(selectedSinkId && selectedSinkId !== 'default' && selectedSinkId !== 'communications')
-}
-
 function saveMicSettings() {
-  const enabled = micSettings.remember && hasFixedOutput() && micSettings.enabled && audioEngine.micActive()
+  const enabled = micSettings.remember && isFixedOutput(selectedSinkId) && micSettings.enabled && audioEngine.micActive()
   config.settings.mic = { ...micSettings, enabled }
   saveConfig()
 }
@@ -1879,6 +1921,7 @@ micRememberBox.addEventListener('change', () => {
 
 micDeviceSelect.addEventListener('change', () => {
   micSettings.deviceId = micDeviceSelect.value
+  updateDeviceBar()
   if (micSettings.enabled) startMic(restoringMic)
   else saveMicSettings()
 })
@@ -1970,15 +2013,10 @@ function refreshSetup() {
     micSettings.enabled ? 'Waiting for microphone access…' : ''
   if (micStatus.textContent !== status) micStatus.textContent = status
   micStatus.title = audioEngine.micActive() ? 'Mic live → ' + destination : status
-  outputStatus.textContent = status ? '' : selectedSinkId ? label : 'Default output'
-  const monitor = audioMonitorSelect.selectedOptions[0]?.text
-  const monitorStatus = document.getElementById('monitorStatus')
-  monitorStatus.textContent = monitorSinkId ? 'Monitor · ' + monitor : 'Monitor off'
-  document.getElementById('routeBtn').title = 'Output: ' + destination + '\n' + monitorStatus.textContent + '\nChoose devices'
-  document.getElementById('chooseMonitor').textContent = monitorSinkId ? 'Same as Output' : 'Choose device'
+  updateDeviceBar()
   micRememberNote.textContent = !micSettings.remember
     ? 'Mic will start off next time. Turn this on to resume a live mic when you reopen the app with the same Output device.'
-    : hasFixedOutput()
+    : isFixedOutput(selectedSinkId)
       ? 'If you leave Mic on, it can restart automatically on ' + destination + '. Mute before quitting to start muted.'
       : 'Mic will start off. Select a specific Output device to allow automatic restart.'
   const { rows, warnings, needsAttention } = setupStatus()
@@ -2038,7 +2076,7 @@ function syncSetupControls() {
   autoLevelBox.checked = autoLevel
 }
 
-// Reuse the same controls even when the toolbar is hidden in a short window.
+// Move the same native pickers between the device bar and Settings.
 const deviceGroup = document.querySelector('.audio-device-group')
 const deviceToolbar = deviceGroup.parentElement
 async function openSetup(section = 'audio') {
@@ -2112,7 +2150,7 @@ async function init() {
   // Restore confirmed outputs before starting capture. An unavailable explicit
   // device must not be replaced with the default playback device for a live mic.
   const wasEnabled = config.settings.mic?.enabled === true
-  const resumeOutput = wasEnabled && micSettings.remember && hasFixedOutput() ? selectedSinkId : ''
+  const resumeOutput = wasEnabled && micSettings.remember && isFixedOutput(selectedSinkId) ? selectedSinkId : ''
   const mainReady = !selectedSinkId || await audioEngine.setOutput('main', selectedSinkId)
   const monitorReady = !monitorSinkId || await audioEngine.setOutput('monitor', monitorSinkId)
   if (!mainReady) recordRoute('main', '', true)
@@ -2127,7 +2165,7 @@ async function init() {
   startingUp = false
   document.getElementById('guideLaunch').disabled = false
   micRememberBox.disabled = false
-  micBtn.disabled = micEnabledBox.disabled = switchingRoute
+  setSwitchingRoute(switchingRoute)
   if (!mainReady || !monitorReady) {
     setInfo(!mainReady ? 'Saved Output unavailable. Clips use Default and Mic is off.' : 'Saved Monitor unavailable. Monitor is off.')
     saveMicSettings()
