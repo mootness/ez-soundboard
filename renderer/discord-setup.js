@@ -25,6 +25,15 @@ const discordSetup = (() => {
     return d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'
   }
 
+  // The footer may have room for only the model. Keep the full Windows
+  // endpoint name in the picker, tooltip and Discord instructions.
+  function shortName(label) {
+    const key = cableKey(label)
+    if (key === 'virtual cable') return 'VB-CABLE'
+    if (key === 'hi-fi cable') return 'Hi-Fi Cable'
+    return key ? 'CABLE-' + key.slice(-1).toUpperCase() : label
+  }
+
   function findPairs(devices) {
     const endpoints = devices.filter(d => specific(d) && cableKey(d.label))
     const pairs = []
@@ -149,7 +158,7 @@ const discordSetup = (() => {
   }
 
   async function open() {
-    if (startingUp || switchingRoute || transferDialog.open || dialog.open ||
+    if (startingUp || switchingRoute || transferDialog.open || removeDialog.open || dialog.open ||
         !shortcutModal.classList.contains('hidden') || !renameModal.classList.contains('hidden')) return
     if (!helpModal.classList.contains('hidden')) closeSetup()
     listed = null
@@ -181,13 +190,13 @@ const discordSetup = (() => {
         error = 'Could not connect to VB-CABLE. Check the device in Windows and retry.'
         if (!await audioEngine.setOutput('monitor', oldMonitor || null)) {
           await audioEngine.setOutput('monitor', null)
-          config.settings.monitorOutputDeviceId = monitorSinkId = ''
+          recordRoute('monitor', '', true)
           await saveConfig()
           error += ' The previous Monitor is unavailable and has been turned off.'
         }
       } else {
-        config.settings.audioOutputDeviceId = selectedSinkId = target
-        config.settings.monitorOutputDeviceId = monitorSinkId = headphones
+        recordRoute('main', target)
+        recordRoute('monitor', headphones)
         if (!await saveConfig()) error = 'Routing changed for this session but could not be saved. Check storage and retry.'
       }
     } finally {
@@ -243,5 +252,5 @@ const discordSetup = (() => {
   }
   dialog.addEventListener('cancel', event => { event.preventDefault(); close() })
 
-  return { open, isOpen: () => dialog.open, findPairs, refresh }
+  return { open, isOpen: () => dialog.open, findPairs, shortName, refresh }
 })()

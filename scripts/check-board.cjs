@@ -99,6 +99,9 @@ async function editBoard() {
   const selected = config.pages[2]
   click('.page-tab[data-idx="2"]')
   click('.page-tab[data-idx="1"] .tab-close')
+  // The previous GitHub archive predates the Store branch confirmation.
+  if ($('#removeDialog')?.open) click('#removeConfirm')
+  check(!config.pages.includes(second), 'remove the requested page')
   check(getPage() === selected, 'preserve selected page when an earlier page closes')
   click('.page-tab[data-idx="0"]')
   await saveConfig()
@@ -138,7 +141,7 @@ async function checkShortcut(run) {
   assert.equal(globalShortcut.isRegistered('Ctrl+Alt+Shift+F24'), false)
 }
 
-async function checkBoard({ page, run, profile, tone }) {
+async function checkBoard({ page, run, profile, tone, window, github }) {
   const dir = path.join(profile, 'import')
   fs.mkdirSync(dir)
   const wav = tone()
@@ -203,6 +206,7 @@ async function checkBoard({ page, run, profile, tone }) {
   assert.equal(savedMic.enabled, false)
   assert.equal(savedMic.remember, true)
   console.log('PASS  Missing saved Output disabled mic restoration')
+  if (!github) await require('./check-safety.cjs').checkSafety({ window, run, reload })
   await run('micRememberBox.click(); saveConfig()')
   assert.deepEqual(failures, [])
   console.log('PASS  Folder import, editing, resizing, search, shortcuts, clip replacement and page navigation')

@@ -9,7 +9,7 @@
   --surface2:    #263352;
   --border:      #2d3f6a;
   --text:        #e0e6f0;
-  --text-muted:  #7a8ba8;
+  --text-muted:  #b7c6e0;
   --accent:      #4fc3f7;
   --danger:      #ef5350;
   --playing-glow: #4fc3f7;
@@ -109,7 +109,7 @@ html, body {
 
 .btn-primary   { background: var(--accent); color: #000; }
 .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
-.btn-danger    { background: var(--danger); color: #fff; }
+.btn-danger    { background: #bc2f40; color: #fff; }
 .btn-sm        { padding: 4px 8px; font-size: 0.75rem; }
 
 /* ── Toolbar ──────────────────────────────────── */
@@ -263,7 +263,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -280,20 +280,35 @@ html, body {
   color: var(--accent);
   font-weight: 600;
 }
-.page-tab .tab-name { outline: none; background: none; border: none; color: inherit; font: inherit; cursor: text; }
-.page-tab .tab-close {
-  display: none;
+.page-tab .tab-name {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: none;
   border: none;
-  color: var(--danger);
+  color: inherit;
+  font: inherit;
+  min-height: 24px;
+  cursor: pointer;
+}
+.page-tab .tab-close {
+  opacity: 0;
+  width: 24px;
+  height: 24px;
+  background: none;
+  border: none;
+  color: #ffb7b7;
   cursor: pointer;
   font-size: 0.9rem;
   padding: 0 2px;
   line-height: 1;
 }
-.page-tab:hover .tab-close { display: inline; }
+.page-tab:is(:hover, :focus-within) .tab-close { opacity: 1; }
+.tab-close:hover { background: #84243a; border-radius: 4px; }
 
 .page-tab-add {
+  flex: none;
+  white-space: nowrap;
   background: none;
   border: 1px dashed var(--border);
   color: var(--text-muted);
@@ -390,7 +405,11 @@ html, body {
   position: absolute;
   top: 5px;
   left: 7px;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
+  max-width: calc(100% - 14px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-muted);
   font-weight: 700;
   line-height: 1;
@@ -398,6 +417,14 @@ html, body {
 
 /* Label */
 .tile .tile-label {
+  background: none;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: 0.78rem;
   font-weight: 600;
   text-align: center;
@@ -430,30 +457,31 @@ html, body {
 .tile-empty {
   border-style: dashed;
   background: transparent;
-  cursor: default;
+  cursor: pointer;
+  font-family: inherit;
 }
 .tile-empty .empty-icon {
   font-size: 1.4rem;
   color: var(--text-muted);
-  opacity: 0.4;
+  opacity: 0.78;
 }
 .tile-empty .empty-label {
   font-size: 0.7rem;
   color: var(--text-muted);
-  opacity: 0.4;
 }
 .tile-empty:hover {
   border-color: var(--accent);
   cursor: pointer;
 }
 .tile-empty:hover .empty-icon,
-.tile-empty:hover .empty-label { opacity: 0.8; }
+.tile-empty:hover .empty-label { opacity: 1; }
 
 /* Short tiles (small windows): keep the label to one line and drop the empty-slot hint, so
    nothing overlaps the shortcut badge or the volume slider */
 .tile { container-type: size; }
-@container (max-height: 64px) {
-  .tile .tile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-height: 70px) {
+  .tile .tile-label { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .tile .shortcut-badge { top: 2px; }
   .tile-empty .empty-label { display: none; }
 }
 
@@ -475,24 +503,26 @@ html, body {
 /* Search: hide tabs + adjust grid when filtering across all pages */
 .page-tabs.search-active { display: none; }
 
-.tile-grid.search-active {
+.tile-grid.search-active[data-size] {
+  --result-width: calc((100% - 40px) / 5);
+  grid-template-columns: repeat(auto-fill, minmax(max(130px, var(--result-width)), 1fr));
   grid-template-rows: unset;
   grid-auto-rows: 110px;
   align-content: start;
   overflow-y: auto;
 }
 
-/* Page name badge shown on tiles in search results view */
+.tile-grid.search-active[data-size="large"] { --result-width: calc((100% - 30px) / 4); }
+/* Separate the shortcut, two-line label, page name and slider vertically. */
+.tile.search-match .tile-label { margin-bottom: 13px; }
 .search-page-badge {
   position: absolute;
-  top: 4px;
-  right: 6px;
-  font-size: 0.58rem;
+  bottom: 18px;
+  font-size: 0.72rem;
   background: rgba(0,0,0,0.45);
   color: var(--text-muted);
   border-radius: 3px;
   padding: 1px 4px;
-  pointer-events: none;
   line-height: 1.4;
   max-width: calc(100% - 24px);
   overflow: hidden;
@@ -508,8 +538,23 @@ html, body {
   justify-content: center;
   color: var(--text-muted);
   font-size: 0.88rem;
-  padding: 40px 0;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  padding: 10px;
 }
+
+#routeWarning:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  background: #513818;
+  color: #ffe4af;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+#reviewRoute { flex: none; }
 
 /* ── Info Bar ─────────────────────────────────── */
 .info-bar {
@@ -527,17 +572,19 @@ html, body {
 }
 #infoText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #shortcutHint { overflow: hidden; text-overflow: ellipsis; }
-.info-bar .guide-link { flex: none; font-size: 0.78rem; }
-#micStatus {
-  flex: 0 0 auto;
-  max-width: 50%;
+.info-bar .guide-link { flex: none; font-size: 0.78rem; min-height: 24px; }
+#micStatus, #outputStatus {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 42%;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #ffb7b7;
   font-weight: 700;
 }
-#micStatus:empty, #micStatus:not(:empty) ~ #shortcutHint { display: none; }
-#micStatus:not(:empty) + #infoText { flex: 1; }
+#micStatus { color: #ffb7b7; }
+#micStatus:empty, #outputStatus:empty, #micStatus:not(:empty) ~ #shortcutHint,
+#undoRemoval:not([hidden]) ~ #shortcutHint { display: none; }
+#infoText { flex: 1; }
 
 /* ── Context Menu ─────────────────────────────── */
 .context-menu {
@@ -590,7 +637,7 @@ html, body {
   transition: background 0.1s;
 }
 .context-item:hover { background: var(--surface2); }
-.context-item.context-danger { color: var(--danger); }
+.context-item.context-danger { color: #ffb7b7; }
 
 .context-volume {
   flex-direction: column;
@@ -638,6 +685,12 @@ html, body {
 .modal-overlay {
   position: fixed;
   inset: 0;
+  border: 0;
+  color: var(--text);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
   background: rgba(0,0,0,0.6);
   display: flex;
   align-items: center;
@@ -658,13 +711,16 @@ html, body {
   box-shadow: 0 12px 40px rgba(0,0,0,0.7);
 }
 .modal h3 { margin-bottom: 14px; font-size: 1rem; }
-#transferDialog {
+#transferDialog, #removeDialog {
   margin: auto;
   border: 1px solid var(--border);
   color: var(--text);
   max-width: calc(100vw - 32px);
 }
-#transferDialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+#transferDialog::backdrop, #removeDialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+#removeDialog { width: 400px; font-size: 0.87rem; line-height: 1.45; }
+#removeDetails { overflow-wrap: anywhere; max-height: 28vh; overflow: auto; margin-bottom: 8px; }
+#removeDetails + p { color: var(--text-muted); }
 #transferMute.hidden { display: none; }
 #transferState { font-size: 0.88rem; }
 #transferProgress { width: 100%; height: 10px; margin-top: 12px; accent-color: var(--accent); }
@@ -1004,6 +1060,7 @@ input[type=range]::-webkit-slider-thumb {
 .meter-fill.hot { background: var(--danger); }
 
 /* Keep the live label visible even when the toolbar is hidden. */
+#micBtn { width: 106px; }
 #micBtn.active {
   background: #84243a;
   color: white;
@@ -1104,11 +1161,10 @@ body {
   .master-volume { gap: 4px; }
 }
 
-/* Short: hide the toolbar to leave room for tiles (it stays while a search is active, so the
-   search can still be cleared) and tighten the rest — including the tile menu and the shortcut
-   dialog, so they still fit inside the window */
+/* Keep one row for search in short windows. Device pickers remain in Audio setup. */
 @media (max-height: 455px) {
-  .toolbar:not(:has(#searchInput:not(:placeholder-shown))) { display: none; }
+  .toolbar { padding: 3px 12px; }
+  .toolbar .audio-device-group { display: none; }
   .app-header { height: 44px; padding: 6px 16px; }
   .page-tabs { padding: 5px 16px; }
   .tile-grid { gap: 8px; padding: 10px; }
@@ -1133,4 +1189,25 @@ body {
   .shortcut-capture-box { height: auto; min-height: 40px; padding: 4px 8px; margin-bottom: 8px; font-size: 1rem; }
   .shortcut-hint { display: none; }
   .shortcut-global-note { margin-bottom: 0; padding: 4px 10px; }
+}
+
+@media (max-width: 650px) {
+  #micBtn { width: 98px; }
+  .info-bar { padding-inline: 9px; gap: 6px; }
+  .page-tabs { padding-inline: 9px; }
+}
+
+button:focus-visible, select:focus-visible, input[type=range]:focus-visible {
+  outline: 2px solid #9ee4ff;
+  outline-offset: 1px;
+}
+.tile:has(.tile-play:focus-visible), .tile-empty:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}
+.tile-play:focus-visible { outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tile.playing { animation: none; }
+  .tile, .btn { transition: none; }
+  .tile:hover:not(.tile-empty), .tile:active:not(.tile-empty), .btn:hover { transform: none; }
 }

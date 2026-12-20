@@ -7,6 +7,8 @@
 | Area | Evidence from the development branch | Remaining check |
 | --- | --- | --- |
 | Folder import and pages | 21 WAV files filled two pages. An unrelated text file and a directory ending in .wav were ignored. Page switching, renaming, removal and restart passed. | Try a large personal library. File picker responses were simulated. |
+| Removal recovery | Confirmed the Cancel default, page and tile recovery, a reused slot, a reassigned key and a full page in a disposable board. Undo does not restore unrelated preferences. | Check confirmation and recovery with a keyboard and Narrator. |
+| Compact controls and routing | At 464 × 260, tested separate shortcut, clip, page and volume areas. Verified the fallback warning survives status changes and restart and that global key registration resumes after setup. | Check Windows text scaling and screen readers. Disconnect and reconnect a headset during a private call. |
 | Tile controls | Play, stop, file replacement, volume, color, drag reordering, grid size and cross-page search passed in Electron. | Drop a file from Explorer and check Show in folder from a Store install. |
 | Playback and auto-level | The actual audio graph produced a signal and a finite loudness measurement for each of 17 generated samples. | Check real clips and longer files. An extension alone cannot guarantee a compatible codec. |
 | Keyboard control | Local shortcuts triggered playback. Windows registered and released a global combination. Invoking its callback played the assigned clip in the hidden window. | Press the combination in the intended game and verify one play per press, including after minimizing to the tray. |

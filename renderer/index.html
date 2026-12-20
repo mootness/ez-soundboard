@@ -31,12 +31,12 @@
         &#128193;<span class="btn-text"> Import Folder</span>
       </button>
       <button id="micBtn" class="btn btn-secondary" aria-pressed="false" aria-label="Enable microphone" title="Send your microphone to Output" disabled>
-        <span aria-hidden="true">&#127908;</span> <span id="micLabel">Mic</span>
+        <span aria-hidden="true">&#127908;</span> <span id="micLabel">Mic off</span>
       </button>
       <button id="stopAllBtn" class="btn btn-danger" title="Stop all clips. Mic stays on until you mute it.">
         &#9632; Stop Clips
       </button>
-      <button id="helpBtn" class="btn btn-secondary btn-icon" title="Audio setup &amp; help">?</button>
+      <button id="helpBtn" class="btn btn-secondary btn-icon" aria-label="Audio setup and help" title="Audio setup &amp; help">?</button>
     </div>
   </header>
 
@@ -45,7 +45,7 @@
     <div class="toolbar-left">
       <div class="search-wrap">
         <span class="search-icon">&#128269;</span>
-        <input type="text" id="searchInput" placeholder="Search tiles…" autocomplete="off" spellcheck="false" />
+        <input type="text" id="searchInput" aria-label="Search tiles on all pages" placeholder="Search tiles…" autocomplete="off" spellcheck="false" />
         <button id="searchClearBtn" class="search-clear hidden" title="Clear search">&#10005;</button>
       </div>
     </div>
@@ -58,19 +58,24 @@
       </div>
       <div class="audio-device-group">
         <div class="audio-device-row">
-          <span class="audio-device-label">&#128266; Output</span>
+          <label for="audioOutputSelect" class="audio-device-label">&#128266; Output</label>
           <select id="audioOutputSelect" class="audio-output-select" title="Output for clips and optional microphone">
             <option value="">Default</option>
           </select>
         </div>
         <div class="audio-device-row">
-          <span class="audio-device-label">&#127911; Monitor</span>
+          <label for="audioMonitorSelect" class="audio-device-label">&#127911; Monitor</label>
           <select id="audioMonitorSelect" class="audio-output-select" title="Optional second device for clips only">
             <option value="">Off</option>
           </select>
         </div>
       </div>
     </div>
+  </div>
+
+  <div id="routeWarning" hidden>
+    <span id="routeMessage" role="alert"></span>
+    <button id="reviewRoute" class="btn btn-secondary btn-sm">Audio setup</button>
   </div>
 
   <!-- Page tabs -->
@@ -93,7 +98,9 @@
   <!-- Info bar -->
   <footer class="info-bar">
     <span id="micStatus" role="status" aria-live="polite"></span>
-    <span id="infoText">Ready</span>
+    <span id="outputStatus"></span>
+    <span id="infoText" role="status">Ready</span>
+    <button id="undoRemoval" class="guide-link" hidden>Undo removal</button>
     <span id="shortcutHint">Right-click a tile to assign a shortcut key</span>
     <button id="guideLaunch" class="guide-link" title="Set up Discord with an existing VB-CABLE device" disabled>Set up Discord</button>
   </footer>
@@ -107,7 +114,7 @@
     <button class="context-item" id="ctxChangeFile">&#127925; Change audio file</button>
     <div class="context-item context-volume">
       <span>&#128266;<span class="ctx-label-text"> Volume</span></span>
-      <input type="range" id="ctxVolume" min="0" max="200" value="100" />
+      <input type="range" id="ctxVolume" aria-label="Tile volume" min="0" max="200" value="100" />
       <span id="ctxVolumeValue">100%</span>
       <span class="ctx-level-info" id="ctxLevelInfo"></span>
     </div>
@@ -117,8 +124,18 @@
     </div>
     <div class="context-divider"></div>
     <button class="context-item" id="ctxShowInFolder">&#128194; Show in folder</button>
-    <button class="context-item context-danger" id="ctxDelete">&#128465; Delete tile</button>
+    <button class="context-item context-danger" id="ctxDelete">&#128465; Remove tile…</button>
   </div>
+
+  <dialog id="removeDialog" class="modal" aria-labelledby="removeTitle" aria-describedby="removeDetails">
+    <h3 id="removeTitle"></h3>
+    <p id="removeDetails"></p>
+    <p>Your files stay on disk. Undo keeps the last 20 removals until you reload or quit.</p>
+    <div class="modal-actions">
+      <button id="removeCancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button id="removeConfirm" class="btn btn-danger">Remove</button>
+    </div>
+  </dialog>
 
   <dialog id="transferDialog" class="modal" aria-labelledby="transferTitle">
     <h3 id="transferTitle">Soundboard backup</h3>
@@ -131,23 +148,23 @@
   </dialog>
 
   <!-- Rename modal -->
-  <div id="renameModal" class="modal-overlay hidden">
+  <dialog id="renameModal" class="modal-overlay hidden" aria-labelledby="renameHeading">
     <div class="modal">
-      <h3>Rename Tile</h3>
-      <input type="text" id="renameInput" placeholder="Enter label..." maxlength="40" />
+      <h3 id="renameHeading">Rename Tile</h3>
+      <input type="text" id="renameInput" aria-labelledby="renameHeading" placeholder="Enter label..." maxlength="40" />
       <div class="modal-actions">
         <button id="renameCancelBtn" class="btn btn-secondary">Cancel</button>
         <button id="renameConfirmBtn" class="btn btn-primary">Rename</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Shortcut capture modal -->
-  <div id="shortcutModal" class="modal-overlay hidden">
+  <dialog id="shortcutModal" class="modal-overlay hidden" aria-labelledby="shortcutHeading">
     <div class="modal shortcut-modal">
-      <h3>Set Shortcut Key</h3>
+      <h3 id="shortcutHeading">Set Shortcut Key</h3>
       <p class="shortcut-modal-for" id="shortcutModalFor"></p>
-      <div class="shortcut-capture-box" id="shortcutCaptureBox">
+      <div class="shortcut-capture-box" id="shortcutCaptureBox" tabindex="0" autofocus>
         <span id="shortcutCaptureLabel">Press any key&hellip;</span>
       </div>
       <p class="shortcut-hint">Tip: use letters, numbers, F-keys, or Space.<br>Hold Ctrl, Alt, or Shift for combos like Alt+1.<br>Escape cancels.</p>
@@ -158,13 +175,13 @@
         <button id="shortcutCancelBtn" class="btn btn-secondary">Cancel</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Audio setup -->
-  <div id="helpModal" class="modal-overlay hidden">
+  <dialog id="helpModal" class="modal-overlay hidden" aria-labelledby="setupHeading">
     <div class="modal modal-wide setup-modal">
       <div class="setup-heading">
-        <h3>&#127911; Audio setup</h3>
+        <h3 id="setupHeading">&#127911; Audio setup</h3>
         <button id="guideFromSetup" class="btn btn-secondary btn-sm">Set up Discord…</button>
       </div>
       <div class="help-section" id="setupDevices">
@@ -179,11 +196,11 @@
         <label class="setup-toggle"><input type="checkbox" id="micRemember" aria-describedby="micRememberNote" disabled /> Remember microphone state</label>
         <p id="micRememberNote" class="setup-note">Off by default. If you leave Mic on, it can start automatically next time only with the same selected Output device.</p>
         <div class="setup-row">
-          <span class="setup-label">Microphone</span>
+          <label for="micDevice" class="setup-label">Microphone</label>
           <select id="micDevice" class="audio-output-select setup-control"></select>
         </div>
         <div class="setup-row">
-          <span class="setup-label">Mic volume</span>
+          <label for="micVolume" class="setup-label">Mic volume</label>
           <input type="range" id="micVolume" class="setup-control" min="0" max="200" value="100" />
           <span class="setup-value" id="micVolumeValue">100%</span>
         </div>
@@ -216,7 +233,7 @@
         <button id="helpCloseBtn" class="btn btn-primary">Got it</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <dialog id="discordGuide" aria-labelledby="guideHeading">
     <div class="guide-heading">

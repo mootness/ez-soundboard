@@ -169,7 +169,7 @@ app.on('browser-window-created', (_, window) => {
     await run('saveConfig()')
     assert.ok(fs.existsSync(path.join(profile, 'soundboard.json')))
     assert.equal(fs.existsSync(path.join(profile, 'updater.log')), github)
-    if (!formats) await require('./check-board.cjs').checkBoard({ page, run, profile, tone })
+    if (!formats) await require('./check-board.cjs').checkBoard({ page, run, profile, tone, window, github })
     if (github) {
       await run('micRememberBox.click(); saveConfig()')
       assert.equal(await run('micSettings.remember && !micSettings.enabled'), true)

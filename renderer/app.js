@@ -60,6 +60,8 @@ const monitorVolumeGroup  = document.getElementById('monitorVolumeGroup')
 const monitorVolumeSlider = document.getElementById('monitorVolume')
 const monitorVolumeValue  = document.getElementById('monitorVolumeValue')
 const infoText     = document.getElementById('infoText')
+const removeDialog = document.getElementById('removeDialog')
+const undoRemoval = document.getElementById('undoRemoval')
 
 const contextMenu  = document.getElementById('contextMenu')
 const ctxTileName  = document.getElementById('ctxTileName')
@@ -218,10 +220,17 @@ function renderPages() {
     tab.className = 'page-tab' + (idx === currentPageIndex ? ' active' : '')
     tab.dataset.idx = idx
 
-    const nameEl = document.createElement('span')
+    const nameEl = document.createElement('button')
     nameEl.className = 'tab-name'
     nameEl.textContent = page.name
-    nameEl.title = 'Double-click to rename'
+    nameEl.title = page.name + ' — double-click or press F2 to rename'
+    nameEl.setAttribute('aria-current', String(idx === currentPageIndex))
+    nameEl.addEventListener('keydown', e => {
+      if (e.key !== 'F2') return
+      e.stopPropagation()
+      e.preventDefault()
+      showRenameModal(page, 'name')
+    })
 
     nameEl.addEventListener('dblclick', (e) => {
       e.stopPropagation()
@@ -230,15 +239,16 @@ function renderPages() {
 
     tab.appendChild(nameEl)
 
-    // Close button (don't show if only one page)
+    // A page is removed from the saved board, not just closed like a tab.
     if (config.pages.length > 1) {
       const closeBtn = document.createElement('button')
       closeBtn.className = 'tab-close'
-      closeBtn.textContent = '×'
-      closeBtn.title = 'Remove page'
+      closeBtn.textContent = '🗑'
+      closeBtn.title = 'Remove page “' + page.name + '”…'
+      closeBtn.setAttribute('aria-label', closeBtn.title)
       closeBtn.addEventListener('click', (e) => {
         e.stopPropagation()
-        deletePage(idx)
+        requestRemoval(page)
       })
       tab.appendChild(closeBtn)
     }
@@ -247,8 +257,12 @@ function renderPages() {
       // Replacing the tab after the first click loses the double-click target.
       if (currentPageIndex === idx) return
       currentPageIndex = idx
-      pageTabs.querySelector('.active')?.classList.remove('active')
+      const old = pageTabs.querySelector('.active')
+      old?.classList.remove('active')
+      old?.querySelector('.tab-name').setAttribute('aria-current', 'false')
       tab.classList.add('active')
+      nameEl.setAttribute('aria-current', 'true')
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       renderTiles()
     })
 
@@ -261,6 +275,7 @@ function renderPages() {
   addBtn.textContent = '+ Add Page'
   addBtn.addEventListener('click', addPage)
   pageTabs.appendChild(addBtn)
+  pageTabs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 function addPage() {
@@ -272,20 +287,119 @@ function addPage() {
   renderTiles()
 }
 
-function deletePage(idx) {
-  config.pages[idx].tiles.forEach(t => stopTileAudio(t.id))
-  config.pages.splice(idx, 1)
-  if (idx < currentPageIndex || currentPageIndex >= config.pages.length) currentPageIndex--
-  saveConfig()
-  renderPages()
-  renderTiles()
+// Keep only removed objects in memory. Whole-board snapshots could roll back
+// later edits, voice consent or device choices. A board replacement reloads us.
+const removals = []
+let pendingRemoval = null
+
+function requestRemoval(page, tile = null) {
+  if (removeDialog.open || (!tile && config.pages.length <= 1)) return
+  pendingRemoval = { page, tile }
+  const count = page.tiles.length
+  document.getElementById('removeTitle').textContent = tile ? 'Remove tile?' : 'Remove page?'
+  document.getElementById('removeDetails').textContent = tile
+    ? `Remove “${tile.label}” from “${page.name}”?`
+    : `Remove “${page.name}” and its ${count} tile${count === 1 ? '' : 's'} from this board?`
+  document.getElementById('removeConfirm').textContent = tile ? 'Remove tile' : 'Remove page'
+  removeDialog.showModal()
 }
+
+function closeRemoval() {
+  pendingRemoval = null
+  removeDialog.close()
+}
+
+function updateUndoButton() {
+  const entry = removals.at(-1)
+  undoRemoval.hidden = !entry
+  undoRemoval.title = entry ? 'Restore “' + (entry.tile?.label || entry.page.name) + '”' : ''
+}
+
+document.getElementById('removeCancel').addEventListener('click', closeRemoval)
+removeDialog.addEventListener('cancel', () => { pendingRemoval = null })
+document.getElementById('removeConfirm').addEventListener('click', () => {
+  if (!pendingRemoval || !removeDialog.open) return
+  const { page, tile } = pendingRemoval
+  closeRemoval()
+  const pageIndex = config.pages.indexOf(page)
+  if (pageIndex < 0 || (!tile && config.pages.length <= 1)) return
+  const index = tile ? page.tiles.indexOf(tile) : pageIndex
+  if (index < 0) return
+  if (tile) {
+    stopTileAudio(tile.id)
+    page.tiles.splice(index, 1)
+  } else {
+    for (const clip of page.tiles) stopTileAudio(clip.id)
+    config.pages.splice(index, 1)
+    if (index < currentPageIndex || currentPageIndex >= config.pages.length) currentPageIndex--
+    renderPages()
+  }
+  // Preserve legacy boards that already had duplicate bindings. Only release
+  // a shortcut on restore if another tile has acquired it in the meantime.
+  const shortcuts = buildShortcutMap()
+  const priorBindings = new Map()
+  for (const clip of tile ? [tile] : page.tiles) {
+    if (clip.shortcut) priorBindings.set(clip.shortcut, shortcuts.get(clip.shortcut)?.id)
+  }
+  removals.push({ page, tile, index, priorBindings })
+  if (removals.length > 20) removals.shift()
+  updateUndoButton()
+  saveConfig()
+  renderTiles()
+  setInfo(tile ? 'Tile removed' : 'Page removed')
+  if (searchQuery) searchInput.focus()
+  else pageTabs.querySelector('.active .tab-name')?.focus()
+})
+
+undoRemoval.addEventListener('click', () => {
+  const entry = removals.pop()
+  if (!entry) return
+  const { page, tile, index, priorBindings } = entry
+  const shortcuts = buildShortcutMap()
+  const notes = []
+  for (const clip of tile ? [tile] : page.tiles) {
+    const owner = shortcuts.get(clip.shortcut)
+    if (owner && owner.id !== priorBindings.get(clip.shortcut)) {
+      delete clip.shortcut
+      if (!notes.length) notes.push('Reassigned shortcuts kept on their new tiles')
+    }
+  }
+  let target = page
+  if (!tile) {
+    config.pages.splice(index, 0, page)
+  } else {
+    const slots = new Set(page.tiles.map(t => t.slot))
+    if (slots.has(tile.slot)) {
+      let free = 0
+      while (slots.has(free)) free++
+      if (free < TILE_SIZES.small.count) {
+        tile.slot = free
+        notes.push('Used an empty slot')
+      } else {
+        target = { id: generateId(), name: 'Recovered clips', tiles: [] }
+        config.pages.push(target)
+        tile.slot = 0
+        notes.push('Original page full, restored on a new page')
+      }
+    }
+    target.tiles.splice(index, 0, tile)
+  }
+  currentPageIndex = config.pages.indexOf(target)
+  updateUndoButton()
+  clearSearch()
+  renderPages()
+  saveConfig()
+  const restored = tile ? tileGrid.children[tile.slot]?.querySelector('.tile-play') : pageTabs.querySelector('.active .tab-name')
+  restored?.focus()
+  setInfo([tile ? 'Tile restored' : 'Page restored', ...notes].join('. '))
+})
 
 // ── Render: Tiles ─────────────────────────────
 function renderTiles() {
   tileGrid.innerHTML = ''
   if (searchQuery) {
     renderSearchResults()
+    setKeyboardTile(tileGrid.firstElementChild)
     return
   }
 
@@ -300,6 +414,7 @@ function renderTiles() {
     const el = tile ? buildTileEl(tile, slot) : buildEmptyTileEl(slot)
     tileGrid.appendChild(el)
   }
+  setKeyboardTile(tileGrid.firstElementChild)
 }
 
 function renderSearchResults() {
@@ -319,6 +434,7 @@ function renderSearchResults() {
     const pageBadge = document.createElement('span')
     pageBadge.className = 'search-page-badge'
     pageBadge.textContent = config.pages[pageIdx]?.name ?? `Page ${pageIdx + 1}`
+    pageBadge.title = pageBadge.textContent
     el.appendChild(pageBadge)
     tileGrid.appendChild(el)
   })
@@ -345,19 +461,36 @@ function buildTileEl(tile, slot, pageIdx = currentPageIndex) {
     const badge = document.createElement('span')
     badge.className = 'shortcut-badge'
     badge.textContent = formatShortcutKey(tile.shortcut)
+    badge.title = badge.textContent
     el.appendChild(badge)
   }
 
   // Label
-  const label = document.createElement('span')
-  label.className = 'tile-label'
+  const label = document.createElement('button')
+  label.className = 'tile-label tile-play'
+  label.tabIndex = -1
   label.textContent = tile.label || 'Untitled'
+  label.title = label.textContent
+  label.setAttribute('aria-pressed', String(activeAudio.has(tile.id)))
+  label.setAttribute('aria-label', [label.textContent, searchQuery && config.pages[pageIdx].name,
+    formatShortcutKey(tile.shortcut)].filter(Boolean).join(', '))
+  label.addEventListener('keydown', e => {
+    if (e.key === 'F2' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      e.preventDefault()
+      e.stopPropagation()
+      const rect = label.getBoundingClientRect()
+      showContextMenu(rect.left, rect.bottom, tile, pageIdx)
+      ctxRename.focus()
+    }
+  })
   el.appendChild(label)
 
   // Per-tile volume slider (always visible at bottom)
   const volSlider = document.createElement('input')
   volSlider.type = 'range'
   volSlider.className = 'tile-vol-slider'
+  volSlider.tabIndex = -1
+  volSlider.setAttribute('aria-label', label.textContent + ' volume')
   volSlider.min = 0
   volSlider.max = 200
   volSlider.value = Math.round((tile.volume ?? 1.0) * 100)
@@ -449,8 +582,10 @@ function buildTileEl(tile, slot, pageIdx = currentPageIndex) {
 }
 
 function buildEmptyTileEl(slot) {
-  const el = document.createElement('div')
+  const el = document.createElement('button')
   el.className = 'tile tile-empty'
+  el.tabIndex = -1
+  el.setAttribute('aria-label', 'Add clip to slot ' + (slot + 1))
   el.dataset.slot = slot
 
   const icon = document.createElement('div')
@@ -493,6 +628,36 @@ function buildEmptyTileEl(slot) {
 
   return el
 }
+
+// Tab reaches just the current tile and its slider, then leaves the grid.
+let keyboardTile
+function setKeyboardTile(selected) {
+  if (selected === keyboardTile) return
+  function update(tile, index) {
+    if (!tile) return
+    if (tile.matches('.tile-empty')) tile.tabIndex = index
+    for (const control of tile.querySelectorAll('button, input')) control.tabIndex = index
+  }
+  update(keyboardTile, -1)
+  update(selected, 0)
+  keyboardTile = selected
+}
+tileGrid.addEventListener('focusin', e => setKeyboardTile(e.target.closest('.tile')))
+
+// Follow the rendered column count so arrows work for every density and search.
+tileGrid.addEventListener('keydown', e => {
+  if (!e.target.matches('.tile-play, .tile-empty') || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return
+  const columns = getComputedStyle(tileGrid).gridTemplateColumns.split(' ').length
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[e.key]
+  if (!step) return
+  e.preventDefault()
+  e.stopPropagation()
+  let next = e.target.closest('.tile')
+  for (let i = 0; next && i < Math.abs(step); i++) {
+    next = step < 0 ? next.previousElementSibling : next.nextElementSibling
+  }
+  if (next) (next.querySelector('.tile-play') || next).focus()
+})
 
 // ── Tile Operations ───────────────────────────
 function assignTileViaFilePicker(slot) {
@@ -608,8 +773,8 @@ function playOrStopTile(tile) {
 function updateTilePlayingState(tileId, playing) {
   const el = tileGrid.querySelector(`[data-tile-id="${tileId}"]`)
   if (!el) return
-  if (playing) el.classList.add('playing')
-  else el.classList.remove('playing')
+  el.classList.toggle('playing', playing)
+  el.querySelector('.tile-play')?.setAttribute('aria-pressed', String(playing))
 }
 
 function stopAll() {
@@ -883,15 +1048,28 @@ function formatKeyCode(code) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (transferDialog.open || discordSetup.isOpen()) return
-  // Don't trigger if an input/editable is focused or a modal is open
-  const tag = document.activeElement?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return
-  if (!shortcutModal.classList.contains('hidden')) return
-
+  if (document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') {
+    if (ctxTileId != null) {
+      const clip = [...tileGrid.children].find(t => t.dataset.tileId === ctxTileId)
+      hideContextMenu()
+      clip?.querySelector('.tile-play')?.focus()
+    } else if (searchQuery) clearSearch()
+    return
+  }
+
+  const target = document.activeElement
+  // Preserve any existing Ctrl+F tile binding.
+  if (shortcutFromEvent(e) === 'Ctrl+KeyF' && !buildShortcutMap().has('Ctrl+KeyF')) {
+    e.preventDefault()
     hideContextMenu()
-    hideRenameModal()
+    searchInput.focus()
+    searchInput.select()
+    return
+  }
+  if (target.matches('input, textarea, select, [contenteditable]') || ctxTileId != null) return
+  if (target.matches('button') && ['Enter', ' ', 'Tab'].includes(e.key)) {
+    if (e.repeat && e.key !== 'Tab') e.preventDefault()
     return
   }
 
@@ -932,12 +1110,18 @@ function toAccelerator(shortcut) {
   return key ? [...parts, key].join('+') : null
 }
 
-// Registers every tile shortcut system-wide while global hotkeys are on. Nothing is registered
-// while the shortcut dialog is open, so a key that's already bound still reaches the dialog.
+// Let typed keys reach dialogs and search, even if a letter is a global shortcut.
+// When switching out of a search to a game, resume registration in the background.
+function hotkeysPaused() {
+  return !!document.querySelector('dialog[open]') ||
+    (document.hasFocus() && document.activeElement === searchInput)
+}
+
+// Registration and the event handler both guard against in-flight callbacks.
 // Only calls the main process when the set of hotkeys actually changes.
 async function syncGlobalHotkeys() {
   const hotkeys = []
-  if (globalHotkeys && shortcutModal.classList.contains('hidden')) {
+  if (globalHotkeys && !hotkeysPaused()) {
     buildShortcutMap().forEach((_, shortcut) => {
       hotkeys.push({ shortcut, accelerator: toAccelerator(shortcut) })
     })
@@ -948,13 +1132,22 @@ async function syncGlobalHotkeys() {
   lastHotkeySync = key
 
   const failed = await window.api.setGlobalHotkeys(hotkeys.filter(h => h.accelerator), globalHotkeys)
+  if (key !== lastHotkeySync || hotkeysPaused()) return
   const focusedOnly = [...hotkeys.filter(h => !h.accelerator).map(h => h.shortcut), ...failed]
-  // While the shortcut dialog is open nothing is registered, which says nothing about the keys
-  if (shortcutModal.classList.contains('hidden')) hotkeysFocusedOnly = focusedOnly
+  hotkeysFocusedOnly = focusedOnly
   if (focusedOnly.length) {
     setInfo(`Only work while focused (key unsupported or used by another app): ${focusedOnly.map(formatShortcutKey).join(', ')}`)
   }
   if (!helpModal.classList.contains('hidden')) refreshSetup()
+}
+
+const dialogObserver = new MutationObserver(() => syncGlobalHotkeys())
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] })
+}
+for (const target of [searchInput, window]) {
+  target.addEventListener('focus', syncGlobalHotkeys)
+  target.addEventListener('blur', syncGlobalHotkeys)
 }
 
 // The toolbar button and the switch in the shortcut dialog
@@ -968,8 +1161,7 @@ function updateGlobalHotkeysBtn() {
     : 'Off: shortcuts only work while EZ Soundboard is the active window.'
 }
 
-// Global hotkeys are off by default, and the toolbar button is hidden in short windows, so they
-// can also be turned on from the shortcut dialog and the Audio setup panel
+// The toolbar, shortcut dialog and Audio setup share this opt-in setting.
 function setGlobalHotkeysEnabled(on) {
   globalHotkeys = on
   config.settings.globalHotkeys = on
@@ -986,7 +1178,7 @@ globalHotkeysBtn.addEventListener('click', () => setGlobalHotkeysEnabled(!global
 shortcutGlobalBox.addEventListener('change', () => setGlobalHotkeysEnabled(shortcutGlobalBox.checked))
 
 window.api.onGlobalHotkey((shortcut) => {
-  if (transferDialog.open || discordSetup.isOpen()) return
+  if (!globalHotkeys || hotkeysPaused()) return
   const tile = buildShortcutMap().get(shortcut)
   if (tile) playOrStopTile(tile)
 })
@@ -995,10 +1187,11 @@ window.api.onGlobalHotkey((shortcut) => {
 function buildColorSwatches() {
   colorSwatches.innerHTML = ''
   COLORS.forEach(color => {
-    const swatch = document.createElement('div')
+    const swatch = document.createElement('button')
     swatch.className = 'color-swatch'
     swatch.dataset.color = color
     swatch.title = color.charAt(0).toUpperCase() + color.slice(1)
+    swatch.setAttribute('aria-label', swatch.title)
     swatch.addEventListener('click', () => {
       if (ctxTileId == null) return
       const tile = getTileById(ctxTileId, ctxPageIndex)
@@ -1117,13 +1310,9 @@ ctxShowInFolder.addEventListener('click', () => {
 ctxDelete.addEventListener('click', () => {
   if (ctxTileId == null) return
   const page = config.pages[ctxPageIndex]
-  if (!page) return
-  page.tiles = page.tiles.filter(t => t.id !== ctxTileId)
-  stopTileAudio(ctxTileId)
+  const tile = getTileById(ctxTileId, ctxPageIndex)
   hideContextMenu()
-  saveConfig()
-  renderTiles()
-  setInfo('Tile removed')
+  if (tile) requestRemoval(page, tile)
 })
 
 // Close context menu on outside click
@@ -1145,12 +1334,14 @@ function showRenameModal(item, field = 'label') {
   renameModal.querySelector('h3').textContent = field === 'name' ? 'Rename Page' : 'Rename Tile'
   renameInput.value = item[field] || ''
   renameModal.classList.remove('hidden')
+  renameModal.showModal()
   renameInput.focus()
   renameInput.select()
 }
 
 function hideRenameModal() {
   renameTarget = null
+  renameModal.close()
   renameModal.classList.add('hidden')
 }
 
@@ -1169,6 +1360,7 @@ function confirmRename() {
 
 renameConfirmBtn.addEventListener('click', confirmRename)
 renameCancelBtn.addEventListener('click', hideRenameModal)
+renameModal.addEventListener('cancel', hideRenameModal)
 renameInput.addEventListener('keydown', e => {
   if (e.isComposing) return
   if (e.key === 'Enter') {
@@ -1204,6 +1396,7 @@ function showShortcutModal(tile) {
   shortcutCaptureLabel.textContent = prompt
   shortcutCaptureBox.classList.remove('captured')
   shortcutModal.classList.remove('hidden')
+  shortcutModal.showModal()
   syncGlobalHotkeys()
 
   // While only modifiers are held, show them (e.g. "Alt+…") so the user knows they registered
@@ -1214,6 +1407,7 @@ function showShortcutModal(tile) {
 
   function onKey(e) {
     if (transferDialog.open || discordSetup.isOpen()) return
+    if (e.key === 'Tab' || (e.target.matches?.('input, button') && [' ', 'Enter'].includes(e.key))) return
     e.preventDefault()
     e.stopPropagation()
     if (e.code === 'Escape') { cleanup(); return }
@@ -1247,6 +1441,8 @@ function showShortcutModal(tile) {
 
   function cleanup() {
     clearTimeout(closeTimer)
+    shortcutModal.close()
+    shortcutModal.removeEventListener('cancel', cleanup)
     document.removeEventListener('keydown', onKey, true)
     document.removeEventListener('keyup', onKeyUp, true)
     shortcutClearBtn.removeEventListener('click', onClear)
@@ -1266,6 +1462,7 @@ function showShortcutModal(tile) {
   function onCancel() { cleanup() }
 
   // Use capture phase so we intercept before anything else
+  shortcutModal.addEventListener('cancel', cleanup)
   document.addEventListener('keydown', onKey, true)
   document.addEventListener('keyup', onKeyUp, true)
   shortcutClearBtn.addEventListener('click', onClear)
@@ -1326,27 +1523,21 @@ searchInput.addEventListener('keydown', (e) => {
     }
     playOrStopTile(tile)
   }
-  if (e.key === 'Escape') {
-    searchInput.value = ''
-    searchQuery = ''
-    searchClearBtn.classList.add('hidden')
-    pageTabs.classList.remove('search-active')
-    tileGrid.classList.remove('search-active')
-    renderTiles()
-    searchInput.blur()
-    setInfo('Ready')
-  }
+  if (e.key === 'Escape') clearSearch()
 })
 
-searchClearBtn.addEventListener('click', () => {
+function clearSearch() {
   searchInput.value = ''
+  searchInput.blur()
   searchQuery = ''
   searchClearBtn.classList.add('hidden')
   pageTabs.classList.remove('search-active')
   tileGrid.classList.remove('search-active')
   renderTiles()
+  pageTabs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   setInfo('Ready')
-})
+}
+searchClearBtn.addEventListener('click', clearSearch)
 
 // ── Audio Devices ─────────────────────────────
 // VB-Audio's virtual cables (VB-Cable, Hi-Fi Cable, CABLE-A/B). Windows names the playback side
@@ -1358,6 +1549,26 @@ let switchingRoute = false
 let startingUp = true
 let refreshPending = false
 let deviceScan = 0
+const routeWarning = document.getElementById('routeWarning')
+const routeMessage = document.getElementById('routeMessage')
+const outputStatus = document.getElementById('outputStatus')
+
+// Keep a fallback visible across saves and relaunches until the user chooses
+// a working device or explicitly accepts Default / Off in Audio setup.
+function recordRoute(name, id, fallback = false) {
+  if (name === 'main') config.settings.audioOutputDeviceId = selectedSinkId = id
+  else config.settings.monitorOutputDeviceId = monitorSinkId = id
+  const flag = name === 'main' ? 'outputFallback' : 'monitorFallback'
+  if (fallback) config.settings[flag] = true
+  else delete config.settings[flag]
+}
+
+function acceptFallback(name) {
+  if (switchingRoute || startingUp) return
+  recordRoute(name, '')
+  saveConfig()
+  refreshSetup()
+}
 
 function setSwitchingRoute(busy) {
   switchingRoute = busy
@@ -1421,8 +1632,7 @@ async function switchOutput(name, select) {
     if (paused) await setMicEnabled(false)
     const ok = await audioEngine.setOutput(name, main ? next : (next || null))
     if (ok) {
-      if (main) config.settings.audioOutputDeviceId = selectedSinkId = next
-      else config.settings.monitorOutputDeviceId = monitorSinkId = next
+      recordRoute(name, next)
       setInfo(`${main ? 'Output' : 'Monitor'}: ${label}${paused ? ' — Mic stopped. Check Output before enabling it again.' : ''}`)
       await saveConfig()
     } else {
@@ -1532,7 +1742,7 @@ function updateMicUI() {
   const pending = micSettings.enabled && !on
   micBtn.title = on ? 'Mute microphone' : pending ? 'Cancel microphone request' : 'Send microphone to Output'
   micBtn.setAttribute('aria-label', micBtn.title)
-  micLabel.textContent = on ? 'Mic live' : pending ? 'Starting…' : 'Mic'
+  micLabel.textContent = on ? 'Mic live' : pending ? 'Starting…' : 'Mic off'
   micBtn.classList.toggle('active', on)
   micBtn.classList.toggle('pending', pending)
   micBtn.setAttribute('aria-pressed', String(on))
@@ -1576,12 +1786,19 @@ let callDucking = 'unknown' // Windows' communications setting, read when the wi
 
 function setupStatus() {
   const rows = []
+  const warnings = []
   const find = id => audioDevices.outputs.find(d => d.deviceId === id)
   const output = find(selectedSinkId)
   const monitor = find(monitorSinkId)
-  const missing = (selectedSinkId && !output) || (monitorSinkId && !monitor)
   if (selectedSinkId && !output) {
+    warnings.push('Output disconnected. Mic off.')
     rows.push({ state: 'bad', text: 'Output unavailable. Choose a connected device.' })
+  } else if (config.settings.outputFallback) {
+    warnings.push('Saved Output unavailable. Using Default.')
+    rows.push({
+      state: 'warn', text: 'The saved Output could not be restored. Choose a device or keep Default.',
+      action: { label: 'Keep Default', run: () => acceptFallback('main') }
+    })
   } else {
     rows.push({ state: 'ok', text: 'Clips go to ' + (output?.label || (output ? 'the selected Output' : 'your default playback device')) })
   }
@@ -1597,7 +1814,14 @@ function setupStatus() {
     })
   }
   if (monitorSinkId && !monitor) {
+    warnings.push('Monitor disconnected.')
     rows.push({ state: 'warn', text: 'Monitor unavailable. Reconnect it or choose another device.' })
+  } else if (config.settings.monitorFallback) {
+    warnings.push('Saved Monitor unavailable. Monitor off.')
+    rows.push({
+      state: 'warn', text: 'The saved Monitor could not be restored. Select a device or leave it off.',
+      action: { label: 'Keep off', run: () => acceptFallback('monitor') }
+    })
   } else if (monitorSinkId && monitorSinkId === selectedSinkId) {
     rows.push({ state: 'info', text: 'Output and Monitor match. Clips play once.' })
   } else if (monitor) {
@@ -1627,27 +1851,33 @@ function setupStatus() {
       const keys = hotkeysFocusedOnly.map(formatShortcutKey).join(', ')
       rows.push({ state: 'warn', text: `${keys} only ${hotkeysFocusedOnly.length > 1 ? 'work' : 'works'} in this window: another app already uses ${hotkeysFocusedOnly.length > 1 ? 'them' : 'it'}, or the key can't be global. Pick a different combo.` })
     } else {
-      rows.push({ state: 'ok', text: 'Global shortcuts registered. Test them in your game before playing.' })
+      rows.push({ state: 'ok', text: 'Global hotkeys are on. They pause during setup. Test them in your game before playing.' })
     }
   }
 
-  return { rows, needsAttention: Boolean(missing || hotkeysFocusedOnly.length) }
+  return { rows, warnings, needsAttention: Boolean(warnings.length || hotkeysFocusedOnly.length) }
 }
 
 function refreshSetup() {
   updateMonitorVolumeState()
   discordSetup.refresh()
   const destination = audioOutputSelect.selectedOptions[0]?.text || 'Output'
-  const status = audioEngine.micActive() ? 'Mic live → ' + destination :
+  const label = discordSetup.shortName(destination)
+  const status = audioEngine.micActive() ? 'Mic live → ' + label :
     micSettings.enabled ? 'Waiting for microphone access…' : ''
   if (micStatus.textContent !== status) micStatus.textContent = status
-  micStatus.title = status
+  micStatus.title = audioEngine.micActive() ? 'Mic live → ' + destination : status
+  outputStatus.textContent = status ? '' : 'Output → ' + label
+  outputStatus.title = 'Output → ' + destination
   micRememberNote.textContent = !micSettings.remember
     ? 'Mic will start off next time. Turn this on to resume a live mic when you reopen the app with the same Output device.'
     : hasFixedOutput()
       ? 'If you leave Mic on, it can restart automatically on ' + destination + '. Mute before quitting to start muted.'
       : 'Mic will start off. Select a specific Output device to allow automatic restart.'
-  const { rows, needsAttention } = setupStatus()
+  const { rows, warnings, needsAttention } = setupStatus()
+  const warning = warnings.join(' ')
+  routeWarning.hidden = !warning
+  if (routeMessage.textContent !== warning) routeMessage.textContent = warning
   helpBtn.classList.toggle('attention', needsAttention)
   const icons = { ok: '✓', warn: '!', bad: '✕', info: 'i' }
   setupChecks.innerHTML = ''
@@ -1700,23 +1930,29 @@ function syncSetupControls() {
 const deviceGroup = document.querySelector('.audio-device-group')
 const deviceToolbar = deviceGroup.parentElement
 async function openSetup() {
-  if (discordSetup.isOpen()) return
+  if (document.querySelector('dialog[open]')) return
+  hideContextMenu()
   document.getElementById('setupDevices').appendChild(deviceGroup)
   syncSetupControls()
   refreshSetup()
   const wasHidden = helpModal.classList.contains('hidden')
   helpModal.classList.remove('hidden')
+  helpModal.showModal()
+  helpModal.querySelector('.modal').scrollTop = 0
   if (wasHidden) requestAnimationFrame(drawMeters)
   callDucking = await window.api.getCallDucking()
   refreshSetup()
 }
 function closeSetup() {
   deviceToolbar.appendChild(deviceGroup)
+  helpModal.close()
   helpModal.classList.add('hidden')
 }
 
 helpBtn.addEventListener('click', openSetup)
+document.getElementById('reviewRoute').addEventListener('click', openSetup)
 helpCloseBtn.addEventListener('click', closeSetup)
+helpModal.addEventListener('cancel', closeSetup)
 helpModal.addEventListener('click', (e) => {
   if (e.target === helpModal) closeSetup()
 })
@@ -1765,8 +2001,8 @@ async function init() {
   const resumeOutput = wasEnabled && micSettings.remember && hasFixedOutput() ? selectedSinkId : ''
   const mainReady = !selectedSinkId || await audioEngine.setOutput('main', selectedSinkId)
   const monitorReady = !monitorSinkId || await audioEngine.setOutput('monitor', monitorSinkId)
-  if (!mainReady) config.settings.audioOutputDeviceId = selectedSinkId = ''
-  if (!monitorReady) config.settings.monitorOutputDeviceId = monitorSinkId = ''
+  if (!mainReady) recordRoute('main', '', true)
+  if (!monitorReady) recordRoute('monitor', '', true)
   setSwitchingRoute(false)
   audioEngine.setOutputVolume('monitor', monitorVolume)
   renderPages()

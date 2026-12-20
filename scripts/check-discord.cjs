@@ -64,6 +64,8 @@ async function exerciseGuide() {
     $('Enable').click()
     for (let n = 0; n < 100 && !audioEngine.micActive(); n++) await new Promise(r => setTimeout(r, 20))
     check(audioEngine.micActive() && !$('Live').hidden && !micSettings.remember, 'Mic only on request, no opt-in change')
+    check(micStatus.textContent === 'Mic live → VB-CABLE' && micStatus.title.includes(playback.label),
+      'Keep cable name readable while retaining the full playback endpoint')
     visible = [playback, voice]
     await populateAudioDevices()
     check(!micSettings.enabled && !audioEngine.micActive() && $('Next').disabled && !$('Error').hidden,
@@ -74,6 +76,13 @@ async function exerciseGuide() {
     await $('Next').onclick()
     $('Next').click()
     check(!discordSetup.isOpen() && !micSettings.enabled, 'Finish leaves the selected route muted')
+    visible = [voice]
+    await populateAudioDevices()
+    stopAll()
+    check(!routeWarning.hidden && routeMessage.textContent.includes('disconnected'), 'Persistent unplug notice')
+    visible = pair
+    await populateAudioDevices()
+    check(routeWarning.hidden && !micSettings.enabled, 'Reconnection clears warning without enabling voice')
     const saved = await window.api.readConfig()
     check(saved.settings.audioOutputDeviceId === out.deviceId && !saved.settings.mic.enabled, 'Persist approved route only')
     return true
