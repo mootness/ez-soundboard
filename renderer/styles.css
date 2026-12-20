@@ -92,7 +92,7 @@ svg[data-icon=down] { width: 14px; }
   flex: none;
 }
 .app-header, .mixer { background: var(--bg2); }
-.app-header { min-height: 64px; gap: 14px; -webkit-app-region: drag; }
+.app-header { padding-block: 7px; gap: 14px; -webkit-app-region: drag; }
 .header-center { display: flex; align-items: center; gap: 10px; font-size: .86rem; font-weight: 600; }
 .compact-heading { display: none; }
 .header-right { display: flex; gap: 9px; }
@@ -104,7 +104,7 @@ svg[data-icon=down] { width: 14px; }
 .brand-bars i:nth-child(2) { height: 24px; }
 .brand-bars i:nth-child(3) { height: 18px; }
 .brand-bars i:nth-child(4) { height: 10px; }
-.device-name, #micStatus, #pageName, #infoText, #playingList button span {
+#micStatus, #pageName, #infoText, #playingList button span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -115,57 +115,21 @@ svg[data-icon=down] { width: 14px; }
 #deviceBar {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0,1fr) 32px minmax(0,1fr) minmax(0,1fr);
-  align-items: center;
-  gap: 7px;
   -webkit-app-region: no-drag;
 }
-#deviceBar .audio-device-group { display: contents; }
-#deviceBar .audio-device-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0,1fr) 14px;
-  gap: 1px 5px;
-  height: 48px;
-  padding: 5px 9px;
-  background: #132139;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
+#deviceBar .audio-device-group {
+  gap: 4px;
+  /* Keep the board reachable even with two exceptionally long endpoint names. */
+  max-height: max(104px, 38vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 3px;
+  margin: -3px;
 }
-#deviceBar .audio-device-row:hover { border-color: #6487ad; background: var(--surface2); }
-#deviceBar .audio-device-label {
-  gap: 5px;
-  width: auto;
-  font-size: .73rem;
-  line-height: 1.1;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-#deviceBar .audio-device-label svg { width: 14px; height: 14px; color: var(--accent); }
-#deviceBar .device-name { grid-column: 1; font-size: .85rem; font-weight: 600; line-height: 1.25; }
-#deviceBar [data-icon=down] { grid-area: 1 / 2 / 3; color: var(--text-muted); }
-/* The native picker covers the entire field. Keep full Windows names in its
-   options while displaying a shorter selected name on the soundboard. */
-#deviceBar select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-#deviceBar .audio-device-row:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
-#deviceBar .audio-device-row:has(select:disabled) { opacity: .65; }
-#deviceBar #micDeviceRow .audio-device-label svg { color: var(--mint); }
-#deviceBar:has(+ .header-right #micBtn.active) #micDeviceRow { border-color: #bd5866; }
-#deviceBar:has(+ .header-right #micBtn.active) #micDeviceRow .audio-device-label,
-#deviceBar:has(+ .header-right #micBtn.active) #micDeviceRow .audio-device-label svg { color: #ffb7bd; }
-#swapOutputs {
-  width: 32px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--edge);
-  border-radius: 7px;
-  color: var(--accent);
-  background: var(--surface2);
-}
-#swapOutputs:not(:disabled):hover { background: var(--bg3); border-color: var(--accent); }
-#swapOutputs:disabled { opacity: .46; }
+#deviceBar .audio-device-label { width: 78px; gap: 6px; }
+#deviceBar .audio-device-label svg { width: 15px; height: 15px; }
+#deviceBar select { padding-block: 4px; min-height: 29px; }
+
 .mixer {
   gap: 32px;
   min-height: 36px;
@@ -244,7 +208,6 @@ svg[data-icon=down] { width: 14px; }
 .panel-action:hover, #displayOptions label:hover, .page-tab:hover { background: #2c405f; }
 .panel-action svg { color: var(--accent); }
 #addPanel { width: 196px; }
-.work-dialog :is(#swapOutputs, .device-name, .audio-device-row > [data-icon=down]) { display: none; }
 .audio-device-group { display: grid; gap: 10px; }
 .audio-device-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .audio-device-label { font-size: .8rem; font-weight: 600; width: 84px; flex: none; }
@@ -258,7 +221,57 @@ svg[data-icon=down] { width: 14px; }
   cursor: pointer;
   min-width: 0;
 }
-.audio-device-row select { flex: 1; }
+/* Native customizable selects keep the entire Windows endpoint name visible
+   both on the board and in the list, including similar headset channels. */
+.audio-device-row select,
+.audio-device-row select::picker(select) {
+  appearance: base-select;
+  font-size: .84rem;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.audio-device-row select {
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 11px;
+  text-align: left;
+  font-weight: 500;
+}
+.audio-device-row select:hover { border-color: #6487ad; background: #263d5b; }
+.audio-device-row select:disabled { opacity: .65; }
+.audio-device-row select::picker-icon {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  transform: translateY(-2px) rotate(45deg);
+  border: solid #cedef3;
+  border-width: 0 2px 2px 0;
+}
+.audio-device-row select button { flex: 1; min-width: 0; text-align: left; font-weight: inherit; }
+.audio-device-row selectedcontent { display: block; }
+.audio-device-row select::picker(select) {
+  width: anchor-size(width);
+  max-height: min(50vh, 360px);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #465e7e;
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 10px 30px #03091388;
+  scrollbar-width: thin;
+}
+.audio-device-row option {
+  padding: 7px 9px;
+  border-radius: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.audio-device-row option:checked { background: #233f5f; color: #a4deff; }
+.audio-device-row option:is(:hover, :focus-visible) { background: #304761; }
 .size-toggle { display: flex; gap: 4px; padding: 0 4px 8px; }
 .size-btn { flex: 1; padding: 7px; border-radius: 6px; border: 1px solid var(--edge); }
 .size-btn:hover { background: #304761; }
@@ -974,9 +987,10 @@ body {
 }
 .update-dismiss:hover { color: #fff; }
 
-/* All three device pickers stay visible when snapped to a narrow window. */
+/* Give both playback rows the full window width on narrow screens. */
 @media (min-width: 801px) and (max-width: 940px) {
   .header-center { display: none; }
+  #deviceBar select { font-size: .8rem; padding-inline: 8px; }
   .app-header, .header-right { gap: 8px; }
   .header-right .btn { padding-inline: 9px; }
   #micBtn { width: 102px; }
@@ -991,7 +1005,6 @@ body {
   }
   .compact-heading { display: inline; }
   #deviceBar { grid-area: 2 / 1 / 3 / -1; }
-  #deviceBar .audio-device-row { height: 44px; padding: 4px 8px; }
   .header-right .btn { min-height: 32px; }
   .mixer { gap: 12px; }
 }
@@ -1016,9 +1029,8 @@ body {
   .toolbar, .header-right { gap: 5px; }
   .header-right .btn, .toolbar .btn { font-size: .78rem; padding-inline: 7px; }
   #helpBtn svg, #pageBtn [data-icon=pages], .master-volume svg { display: none; }
-  #deviceBar { gap: 5px; }
-  #deviceBar .device-name { font-size: .78rem; }
-  #deviceBar .audio-device-row { padding-inline: 6px; column-gap: 2px; }
+  #deviceBar .audio-device-label { width: 70px; font-size: .77rem; }
+  #deviceBar select { font-size: .8rem; padding-inline: 8px; }
   #micStatus { font-size: .72rem; max-width: 26%; }
   #micBtn { width: 95px; }
   #stopAllBtn { padding-inline: 8px; }
@@ -1039,10 +1051,9 @@ body {
   }
 }
 @media (max-height: 455px) {
-  .app-header { min-height: 44px; }
+  .app-header { min-height: 44px; padding-block: 4px; gap: 4px; }
   .header-right .btn, .toolbar .btn, #searchInput { min-height: 30px; height: 31px; padding-block: 4px; }
-  .app-header { padding-block: 4px; gap: 4px; }
-  #deviceBar .audio-device-row { height: 39px; padding-block: 2px; }
+  #deviceBar select { min-height: 28px; padding-block: 2px; }
   .mixer, .info-bar { min-height: 30px; }
   .toolbar { padding-block: 6px; }
   .tile-grid { --tile-min: 78px; padding-bottom: 6px; gap: 6px; }

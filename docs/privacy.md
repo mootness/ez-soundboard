@@ -1,6 +1,6 @@
 # EZ Soundboard privacy policy
 
-This policy covers EZ Soundboard for Windows, including the GitHub v1.5.1 release and the Microsoft Store preview. They use different update channels and separate profiles.
+This policy covers EZ Soundboard for Windows, including the GitHub v1.5.2 release and the Microsoft Store preview. They use different update channels and separate profiles.
 
 ## Audio and your microphone
 
@@ -8,7 +8,7 @@ EZ Soundboard plays files you choose. It reads their contents locally for playba
 
 The app lists Windows audio devices so you can choose Output, Monitor and a microphone. Mic starts off on a new board. When enabled, the app processes your voice in memory and sends it to Output with the clips. Monitor receives clips only. The app does not save a microphone recording.
 
-Switching Output or swapping Output and Monitor turns Mic off. Changing Mic input while live switches capture to the selected microphone. Choosing a microphone while muted keeps it muted. If Monitor is a virtual cable, other apps listening to that cable can still receive clips.
+Changing Output turns Mic off. Changing Monitor leaves the microphone state unchanged. Changing Mic input in Settings → Microphone while live switches capture to the selected microphone. Choosing a microphone while muted keeps it muted. If Monitor is a virtual cable, other apps listening to that cable can still receive clips.
 
 Set up Discord matches existing VB-CABLE devices locally. You choose the input yourself in Discord. Apply routing changes only EZ Soundboard and leaves Mic off. Turn on Mic is optional. The guide sends a test chime to the selected Output only when you request it. It cannot see your Discord account, call or mic test results.
 

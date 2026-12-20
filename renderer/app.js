@@ -86,6 +86,7 @@ const globalHotkeysBtn   = document.getElementById('globalHotkeysBtn')
 
 const searchInput    = document.getElementById('searchInput')
 const searchClearBtn = document.getElementById('searchClearBtn')
+const deviceToolbar = document.getElementById('deviceBar')
 const audioOutputSelect  = document.getElementById('audioOutputSelect')
 const audioMonitorSelect = document.getElementById('audioMonitorSelect')
 
@@ -1124,7 +1125,7 @@ function formatKeyCode(code) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open], .panel:popover-open')) return
+  if (document.querySelector('dialog[open], .panel:popover-open, #deviceBar select:open')) return
   if (e.key === 'Escape') {
     if (ctxTileId != null) {
       const clip = [...tileGrid.children].find(t => t.dataset.tileId === ctxTileId)
@@ -1192,7 +1193,7 @@ function toAccelerator(shortcut) {
 // When switching out of a search to a game, resume registration in the background.
 function hotkeysPaused() {
   return clipEditor.editing || !!document.querySelector('dialog[open]') ||
-    (document.hasFocus() && (document.activeElement === searchInput || document.activeElement.matches('#deviceBar select')))
+    (document.hasFocus() && (document.activeElement === searchInput || deviceToolbar.contains(document.activeElement)))
 }
 
 // Registration and the event handler both guard against in-flight callbacks.
@@ -1224,10 +1225,12 @@ const dialogObserver = new MutationObserver(() => syncGlobalHotkeys())
 for (const dialog of document.querySelectorAll('dialog')) {
   dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] })
 }
-for (const target of [searchInput, window, ...document.querySelectorAll('#deviceBar select')]) {
+for (const target of [searchInput, window]) {
   target.addEventListener('focus', syncGlobalHotkeys)
   target.addEventListener('blur', syncGlobalHotkeys)
 }
+deviceToolbar.addEventListener('focusin', syncGlobalHotkeys)
+deviceToolbar.addEventListener('focusout', syncGlobalHotkeys)
 
 // The toolbar button and the switch in the shortcut dialog
 function updateGlobalHotkeysBtn() {
@@ -1662,28 +1665,15 @@ let refreshPending = false
 let deviceScan = 0
 const routeWarning = document.getElementById('routeWarning')
 const routeMessage = document.getElementById('routeMessage')
-const swapOutputsBtn = document.getElementById('swapOutputs')
 
-function canSwapOutputs() {
-  const available = id => isFixedOutput(id) && audioDevices.outputs.some(d => d.deviceId === id)
-  return !startingUp && !switchingRoute && selectedSinkId !== monitorSinkId &&
-    available(selectedSinkId) && available(monitorSinkId)
-}
-
-function updateDeviceBar() {
-  function show(select, status, hint) {
-    const label = select.selectedOptions[0]?.text || ''
-    document.getElementById(status).textContent = boardUI.deviceName(label)
-    select.title = label + '\n' + hint
+function updateDeviceHints() {
+  function hint(select, text) {
+    select.title = (select.selectedOptions[0]?.text || '') + '\n' + text
   }
-  show(audioOutputSelect, 'outputStatus', 'Clips and live voice. Changing Output turns Mic off.')
-  show(audioMonitorSelect, 'monitorStatus', 'A second copy of clips only.')
-  show(micDeviceSelect, 'inputStatus', micSettings.enabled
+  hint(audioOutputSelect, 'Clips and live voice. Changing Output turns Mic off.')
+  hint(audioMonitorSelect, 'A second copy of clips only.')
+  hint(micDeviceSelect, micSettings.enabled
     ? 'Changing input switches your live microphone.' : 'Choose a microphone. Mic stays off.')
-  swapOutputsBtn.disabled = !canSwapOutputs()
-  swapOutputsBtn.title = swapOutputsBtn.disabled
-    ? 'Choose two different playback devices to swap Output and Monitor.'
-    : 'Swap Output and Monitor. Stops clips and turns Mic off.'
   document.getElementById('monitorVolumeNote').textContent = monitorSinkId ? 'Same as Output' : 'Off'
 }
 
@@ -1707,7 +1697,6 @@ function acceptFallback(name) {
 function setSwitchingRoute(busy) {
   switchingRoute = busy
   audioOutputSelect.disabled = audioMonitorSelect.disabled = micDeviceSelect.disabled = startingUp || busy
-  swapOutputsBtn.disabled = !canSwapOutputs()
   micBtn.disabled = micEnabledBox.disabled = startingUp || (busy && !micSettings.enabled)
   if (!busy && refreshPending) {
     refreshPending = false
@@ -1716,7 +1705,9 @@ function setSwitchingRoute(busy) {
 }
 
 function fillDeviceList(select, list, current, placeholder) {
-  select.replaceChildren(new Option(placeholder, ''))
+  // Keep the select's button so its selected device name can wrap.
+  select.options.length = 0
+  select.add(new Option(placeholder, ''))
   for (const [index, device] of list.entries()) {
     const option = new Option(device.label || `Device ${index + 1}`, device.deviceId)
     select.add(option)
@@ -1782,29 +1773,6 @@ async function switchOutput(name, select) {
 
 audioOutputSelect.addEventListener('change', () => switchOutput('main', audioOutputSelect))
 audioMonitorSelect.addEventListener('change', () => switchOutput('monitor', audioMonitorSelect))
-
-swapOutputsBtn.addEventListener('click', async () => {
-  if (!canSwapOutputs()) return
-  const oldOutput = selectedSinkId
-  const oldMonitor = monitorSinkId
-  setSwitchingRoute(true)
-  try {
-    stopAll()
-    if (micSettings.enabled) await setMicEnabled(false)
-    if (!audioEngine.swapOutputs()) {
-      setInfo('Could not swap devices. Mic is off. Check the selected outputs.')
-      return
-    }
-    recordRoute('main', oldMonitor)
-    recordRoute('monitor', oldOutput)
-    audioOutputSelect.value = selectedSinkId
-    audioMonitorSelect.value = monitorSinkId
-    if (await saveConfig()) setInfo('Output and Monitor swapped. Mic is off.')
-  } finally {
-    setSwitchingRoute(false)
-    refreshSetup()
-  }
-})
 
 // ── Microphone Passthrough ────────────────────
 // Mixes the user's real mic into the Output, so with Discord's input set to the cable, Discord
@@ -1921,7 +1889,7 @@ micRememberBox.addEventListener('change', () => {
 
 micDeviceSelect.addEventListener('change', () => {
   micSettings.deviceId = micDeviceSelect.value
-  updateDeviceBar()
+  updateDeviceHints()
   if (micSettings.enabled) startMic(restoringMic)
   else saveMicSettings()
 })
@@ -2013,7 +1981,7 @@ function refreshSetup() {
     micSettings.enabled ? 'Waiting for microphone access…' : ''
   if (micStatus.textContent !== status) micStatus.textContent = status
   micStatus.title = audioEngine.micActive() ? 'Mic live → ' + destination : status
-  updateDeviceBar()
+  updateDeviceHints()
   micRememberNote.textContent = !micSettings.remember
     ? 'Mic will start off next time. Turn this on to resume a live mic when you reopen the app with the same Output device.'
     : isFixedOutput(selectedSinkId)
@@ -2078,7 +2046,6 @@ function syncSetupControls() {
 
 // Move the same native pickers between the device bar and Settings.
 const deviceGroup = document.querySelector('.audio-device-group')
-const deviceToolbar = deviceGroup.parentElement
 async function openSetup(section = 'audio') {
   if (document.querySelector('dialog[open]')) return
   hideContextMenu()

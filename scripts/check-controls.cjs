@@ -44,13 +44,37 @@ function checkLayout() {
     const box = el.getBoundingClientRect()
     check(box.width >= 32 && box.right <= innerWidth && box.left >= 0 && el.scrollWidth <= el.clientWidth + 1, id)
   }
-  for (const id of ['audioOutputSelect', 'audioMonitorSelect', 'micDevice', 'swapOutputs']) {
-    const field = $(id)
+  const output = $('audioOutputSelect')
+  const monitor = $('audioMonitorSelect')
+  const top = output.getBoundingClientRect()
+  const bottom = monitor.getBoundingClientRect()
+  check(top.bottom <= bottom.top && top.left === bottom.left && top.width === bottom.width &&
+    !$('swapOutputs') && !$('deviceBar').contains($('micDevice')), 'Two aligned playback rows')
+  for (const field of [output, monitor]) {
     const box = field.getBoundingClientRect()
-    check($('deviceBar').contains(field) && box.width >= 30 && box.height >= 28 &&
-      box.top >= 0 && box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, id + ' bounds')
+    check($('deviceBar').contains(field) && box.width >= 280 && box.height >= 28 &&
+      box.top >= 0 && box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, field.id + ' bounds')
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-    check(hit === field || field.contains(hit), id + ' click target')
+    check(hit === field || field.contains(hit), field.id + ' click target')
+    const previous = field.value
+    const labels = field === output ? ['CABLE Input (VB-Audio Virtual Cable)'] : [
+      'Headphones (2- Arctis Pro Wireless Game) (1038:1294)',
+      'Headphones (2- Arctis Pro Wireless Chat) (1038:1294) ' + 'Extended device name '.repeat(2).trim()
+    ]
+    for (const label of labels) {
+      const option = new Option(label, 'layout-test')
+      field.add(option)
+      field.value = option.value
+      const selected = field.querySelector('selectedcontent')
+      const text = selected.getBoundingClientRect()
+      const bounds = field.getBoundingClientRect()
+      check(selected.textContent === label && text.width > 0 && text.height > 0 &&
+        text.right <= bounds.right && text.bottom <= bounds.bottom &&
+        selected.scrollWidth <= selected.clientWidth + 1 && selected.scrollHeight <= selected.clientHeight + 1,
+        field.id + ' shows complete Windows name')
+      field.value = previous
+      option.remove()
+    }
   }
   for (const id of ['displayBtn', 'pageBtn', 'addBtn']) {
     const opener = $(id)

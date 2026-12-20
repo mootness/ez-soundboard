@@ -103,7 +103,7 @@ app.on('browser-window-created', (_, window) => {
     assert.equal(await run("!!document.querySelector('#setupDevices #audioOutputSelect') && !micSettings.enabled"), true)
     assert.equal(await run('micRememberBox.checked'), mode === '--github-relaunch')
     await run('closeSetup()')
-    assert.equal(await run("document.querySelectorAll('#deviceBar select').length"), 3)
+    assert.equal(await run("document.querySelectorAll('#deviceBar select').length"), 2)
     console.log('PASS  Isolated profile, edition menu, sandbox, audio setup and mic state')
     if (mode.endsWith('-relaunch')) {
       assert.deepEqual(await run('[getPage().name, getTileBySlot(5).label, masterVolume, globalHotkeys, micSettings.enabled]'),
@@ -159,7 +159,7 @@ app.on('browser-window-created', (_, window) => {
     })()`)
     assert.equal(await run('audioEngine.micActive()'), false)
     console.log('PASS  Synthetic microphone connected and muted over the tray channel')
-    if (!formats) await require('./check-privacy.cjs').checkPrivacy({ page, run, profile, window, wav })
+    if (!formats) await require('./check-privacy.cjs').checkPrivacy({ page, run, profile, window })
     const accelerator = 'Control+Alt+Shift+F24'
     const binding = [{ shortcut: accelerator, accelerator }]
     assert.deepEqual(await run(`window.api.setGlobalHotkeys(${JSON.stringify(binding)}, true)`), [])
