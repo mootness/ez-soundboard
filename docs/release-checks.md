@@ -7,7 +7,7 @@
 | Area | Evidence from the development branch | Remaining check |
 | --- | --- | --- |
 | Folder import and pages | 21 WAV files filled two pages. An unrelated text file and a directory ending in .wav were ignored. Page switching, renaming, removal and restart passed. | Try a large personal library. File picker responses were simulated. |
-| Removal recovery | Confirmed the Cancel default, page and tile recovery, a reused slot, a reassigned key and a full page in a disposable board. Undo does not restore unrelated preferences. | Check confirmation and recovery with a keyboard and Narrator. |
+| Removal recovery | Confirmed the Cancel default, page and tile recovery, a reused slot, a reassigned key and a full page in a disposable board. Deleting the only page opens an empty page that survives a restart. Undo keeps new clips and renamed pages. | Check confirmation and recovery with a keyboard and Narrator. |
 | Compact controls and routing | At 464 × 260, tested separate shortcut, clip, page and volume areas. Verified the fallback warning survives status changes and restart and that global key registration resumes after setup. | Check Windows text scaling and screen readers. Disconnect and reconnect a headset during a private call. |
 | Tile controls | Play, stop, file replacement, volume, color, drag reordering, grid size and cross-page search passed in Electron. | Drop a file from Explorer and check Show in folder from a Store install. |
 | Board redesign | Checked toolbar and menu boundaries at four window sizes, adding to a full page, drag destinations, individual stop across pages and saved display choices in both the preview and the Store archive. | Try the display choices with a large library, Windows scaling and a live voice call. |

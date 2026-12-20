@@ -259,19 +259,16 @@ function renderPages() {
     })
     tab.appendChild(renameBtn)
 
-    // A page is removed from the saved board, not just closed like a tab.
-    if (config.pages.length > 1) {
-      const closeBtn = document.createElement('button')
-      closeBtn.className = 'tab-close'
-      closeBtn.appendChild(boardUI.icon('trash'))
-      closeBtn.title = 'Remove page “' + page.name + '”…'
-      closeBtn.setAttribute('aria-label', closeBtn.title)
-      closeBtn.addEventListener('click', (e) => {
-        e.stopPropagation()
-        requestRemoval(page)
-      })
-      tab.appendChild(closeBtn)
-    }
+    const deleteBtn = document.createElement('button')
+    deleteBtn.className = 'tab-close'
+    deleteBtn.appendChild(boardUI.icon('trash'))
+    deleteBtn.title = 'Delete page “' + page.name + '”…'
+    deleteBtn.setAttribute('aria-label', deleteBtn.title)
+    deleteBtn.addEventListener('click', e => {
+      e.stopPropagation()
+      requestRemoval(page)
+    })
+    tab.appendChild(deleteBtn)
 
     tab.addEventListener('click', () => {
       currentPageIndex = idx
@@ -292,10 +289,17 @@ function renderPages() {
   })
 }
 
+// Counting pages alone can reuse a name after an earlier page was deleted.
+function nextPageName() {
+  const used = new Set(config.pages.map(p => String(p.name).trim().toLowerCase()))
+  let n = config.pages.length + 1
+  while (used.has('page ' + n)) n++
+  return 'Page ' + n
+}
+
 function addPage() {
   boardUI.closePanels()
-  const n = config.pages.length + 1
-  config.pages.push({ id: generateId(), name: `Page ${n}`, tiles: [] })
+  config.pages.push({ id: generateId(), name: nextPageName(), tiles: [] })
   currentPageIndex = config.pages.length - 1
   saveConfig()
   renderPages()
@@ -309,15 +313,17 @@ const removals = []
 let pendingRemoval = null
 
 function requestRemoval(page, tile = null) {
-  if (removeDialog.open || (!tile && config.pages.length <= 1)) return
+  if (removeDialog.open) return
   boardUI.closePanels()
   pendingRemoval = { page, tile }
   const count = page.tiles.length
-  document.getElementById('removeTitle').textContent = tile ? 'Remove tile?' : 'Remove page?'
+  const lastPage = !tile && config.pages.length === 1
+  document.getElementById('removeTitle').textContent = tile ? 'Remove tile?' : lastPage ? 'Delete last page?' : 'Delete page?'
   document.getElementById('removeDetails').textContent = tile
     ? `Remove “${tile.label}” from “${page.name}”?`
-    : `Remove “${page.name}” and its ${count} tile${count === 1 ? '' : 's'} from this board?`
-  document.getElementById('removeConfirm').textContent = tile ? 'Remove tile' : 'Remove page'
+    : `Delete “${page.name}” and its ${count} tile${count === 1 ? '' : 's'}?` +
+      (lastPage ? ' A new, empty Page 1 will open.' : '')
+  document.getElementById('removeConfirm').textContent = tile ? 'Remove tile' : 'Delete page'
   removeDialog.showModal()
 }
 
@@ -339,16 +345,24 @@ document.getElementById('removeConfirm').addEventListener('click', () => {
   const { page, tile } = pendingRemoval
   closeRemoval()
   const pageIndex = config.pages.indexOf(page)
-  if (pageIndex < 0 || (!tile && config.pages.length <= 1)) return
+  if (pageIndex < 0) return
   const index = tile ? page.tiles.indexOf(tile) : pageIndex
   if (index < 0) return
+  let replacement = null
   if (tile) {
     stopTileAudio(tile.id)
     page.tiles.splice(index, 1)
   } else {
     for (const clip of page.tiles) stopTileAudio(clip.id)
-    config.pages.splice(index, 1)
-    if (index < currentPageIndex || currentPageIndex >= config.pages.length) currentPageIndex--
+    if (config.pages.length === 1) {
+      // The loader treats zero pages as a damaged board. Replace in one step.
+      replacement = { id: generateId(), name: 'Page 1', tiles: [] }
+      config.pages[0] = replacement
+      currentPageIndex = 0
+    } else {
+      config.pages.splice(index, 1)
+      if (index < currentPageIndex || currentPageIndex >= config.pages.length) currentPageIndex--
+    }
     renderPages()
   }
   // Preserve legacy boards that already had duplicate bindings. Only release
@@ -358,12 +372,13 @@ document.getElementById('removeConfirm').addEventListener('click', () => {
   for (const clip of tile ? [tile] : page.tiles) {
     if (clip.shortcut) priorBindings.set(clip.shortcut, shortcuts.get(clip.shortcut)?.id)
   }
-  removals.push({ page, tile, index, priorBindings })
+  removals.push({ page, tile, index, priorBindings, replacement })
   if (removals.length > 20) removals.shift()
   updateUndoButton()
   saveConfig()
-  renderTiles()
-  setInfo(tile ? 'Tile removed' : 'Page removed')
+  if (replacement) clearSearch()
+  else renderTiles()
+  setInfo(tile ? 'Tile removed' : replacement ? 'Page deleted. Opened an empty Page 1.' : 'Page deleted')
   if (searchQuery) searchInput.focus()
   else document.getElementById('pageBtn')?.focus()
 })
@@ -371,7 +386,7 @@ document.getElementById('removeConfirm').addEventListener('click', () => {
 undoRemoval.addEventListener('click', () => {
   const entry = removals.pop()
   if (!entry) return
-  const { page, tile, index, priorBindings } = entry
+  const { page, tile, index, priorBindings, replacement } = entry
   const shortcuts = buildShortcutMap()
   const notes = []
   for (const clip of tile ? [tile] : page.tiles) {
@@ -383,7 +398,14 @@ undoRemoval.addEventListener('click', () => {
   }
   let target = page
   if (!tile) {
-    config.pages.splice(index, 0, page)
+    // Undo only replaces the blank page we created. Keep any subsequent work.
+    const defaultPage = replacement && config.pages[index] === replacement && replacement.name === 'Page 1'
+    if (defaultPage && !replacement.tiles.length) {
+      config.pages[index] = page
+    } else {
+      if (defaultPage && page.name === replacement.name) replacement.name = nextPageName()
+      config.pages.splice(index, 0, page)
+    }
   } else {
     const slots = new Set(page.tiles.map(t => t.slot))
     if (slots.has(tile.slot)) {
@@ -1013,7 +1035,7 @@ importFolderBtn.addEventListener('click', async () => {
 
     if (slot === -1) {
       // Page full — create a new page and continue filling it
-      config.pages.push({ id: generateId(), name: `Page ${config.pages.length + 1}`, tiles: [] })
+      config.pages.push({ id: generateId(), name: nextPageName(), tiles: [] })
       importPageIndex = config.pages.length - 1
       currentPageIndex = importPageIndex
       page = config.pages[importPageIndex]

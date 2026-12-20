@@ -81,6 +81,82 @@ async function removalsAndSearch() {
   }
 }
 
+// Reproduce a board where the only remaining page is named Page 2.
+async function lastPageRemoval() {
+  const $ = id => document.getElementById(id)
+  const check = (ok, what) => { if (!ok) throw new Error(what) }
+  const original = getPage()
+  const clip = getTileBySlot(5)
+  config.pages = [original]
+  original.name = 'Page 2'
+  config.settings.rememberPage = true
+  renderPages()
+  check(nextPageName() !== original.name, 'A new page will not reuse the remaining page name')
+  const request = () => {
+    $('pageBtn').click()
+    const button = pageTabs.querySelector('.tab-close')
+    check(button?.offsetWidth && button.title.includes(getPage().name), 'Visible delete action on the only page')
+    button.click()
+    check(removeDialog.open && document.activeElement === $('removeCancel') &&
+      $('removeDetails').textContent.includes('empty Page 1'), 'Explain last-page deletion and default to Cancel')
+  }
+  request()
+  $('removeCancel').click()
+  check(getPage() === original && undoRemoval.hidden, 'Cancel leaves the last page intact')
+
+  searchInput.value = clip.label
+  searchInput.dispatchEvent(new Event('input'))
+  playOrStopTile(clip)
+  check(activeAudio.has(clip.id), 'Clip started on the last page')
+  request()
+  $('removeConfirm').click()
+  const fresh = getPage()
+  check(config.pages.length === 1 && currentPageIndex === 0 && fresh.id !== original.id &&
+    fresh.name === 'Page 1' && !fresh.tiles.length && !searchQuery && tileGrid.querySelector('.add-clip'),
+    'Last deletion opens a fresh, usable page')
+  check(!activeAudio.size && !buildShortcutMap().size && config.settings.lastPageId === fresh.id,
+    'Last deletion stops playback, releases bindings and updates the remembered page')
+  const saved = await window.api.readConfig()
+  check(saved.pages.length === 1 && saved.pages[0].id === fresh.id && !saved.pages[0].tiles.length,
+    'The deleted page is absent from the saved board')
+  undoRemoval.click()
+  check(config.pages.length === 1 && getPage() === original && getTileBySlot(5) === clip &&
+    config.settings.lastPageId === original.id && !activeAudio.size, 'Undo replaces the untouched blank page')
+
+  request()
+  $('removeConfirm').click()
+  const renamed = getPage()
+  pageTabs.querySelector('.tab-rename').click()
+  renameInput.value = 'New sounds'
+  $('renameConfirmBtn').click()
+  undoRemoval.click()
+  check(getPage() === original && config.pages[1] === renamed && renamed.name === 'New sounds',
+    'Undo preserves a renamed blank page')
+  config.pages = [original]
+  original.name = 'Page 1'
+  renderPages()
+  request()
+  $('removeConfirm').click()
+  const edited = getPage()
+  const newer = { ...clip, id: 'new-sound', label: 'New sound' }
+  edited.tiles.push(newer)
+  undoRemoval.click()
+  check(config.pages.length === 2 && getPage() === original && config.pages[1] === edited &&
+    edited.tiles[0] === newer && edited.name === 'Page 2' && !clip.shortcut &&
+    buildShortcutMap().get(newer.shortcut) === newer, 'Undo keeps new clips and reassigned shortcuts')
+
+  // Remove both pages through the picker and also delete the already empty page.
+  pageTabs.querySelector('.tab-close').click()
+  $('removeConfirm').click()
+  request()
+  $('removeConfirm').click()
+  const empty = getPage()
+  request()
+  $('removeConfirm').click()
+  check(getPage() !== empty && !getPage().tiles.length, 'Even an empty last page can be deleted')
+  return getPage().id
+}
+
 async function checkSafety({ window, run, reload }) {
   const size = window.getSize()
   try {
@@ -99,6 +175,18 @@ async function checkSafety({ window, run, reload }) {
     console.log('PASS  Page and tile confirmation, undo, conflicts, compact search and keyboard access')
     await reload()
     assert.equal(await run('undoRemoval.hidden && getTileBySlot(5).label === "Clap"'), true)
+
+    const before = await run('JSON.stringify(config)')
+    try {
+      const id = await run('(' + lastPageRemoval.toString() + ')()')
+      await reload()
+      assert.deepEqual(await run('[config.pages.length, getPage().id, getPage().tiles.length, undoRemoval.hidden]'),
+        [1, id, 0, true])
+      console.log('PASS  Delete the last page, undo without losing new work and reopen the saved empty board')
+    } finally {
+      await run('window.api.writeConfig(' + before + ')')
+      await reload()
+    }
 
     const key = 'Ctrl+Alt+Shift+F24'
     try {
