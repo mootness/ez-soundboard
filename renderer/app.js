@@ -204,7 +204,9 @@ async function loadConfig() {
 async function saveConfig() {
   config.settings.masterVolume = masterVolume
   syncGlobalHotkeys()
-  if (!(await window.api.writeConfig(config))) setInfo('Could not save the board. Check available storage and folder permissions.')
+  const saved = await window.api.writeConfig(config)
+  if (!saved) setInfo('Could not save the board. Check available storage and folder permissions.')
+  return saved
 }
 
 // ── Render: Pages ─────────────────────────────
@@ -881,7 +883,7 @@ function formatKeyCode(code) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (transferDialog.open) return
+  if (transferDialog.open || discordSetup.isOpen()) return
   // Don't trigger if an input/editable is focused or a modal is open
   const tag = document.activeElement?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return
@@ -984,7 +986,7 @@ globalHotkeysBtn.addEventListener('click', () => setGlobalHotkeysEnabled(!global
 shortcutGlobalBox.addEventListener('change', () => setGlobalHotkeysEnabled(shortcutGlobalBox.checked))
 
 window.api.onGlobalHotkey((shortcut) => {
-  if (transferDialog.open) return
+  if (transferDialog.open || discordSetup.isOpen()) return
   const tile = buildShortcutMap().get(shortcut)
   if (tile) playOrStopTile(tile)
 })
@@ -1211,7 +1213,7 @@ function showShortcutModal(tile) {
   }
 
   function onKey(e) {
-    if (transferDialog.open) return
+    if (transferDialog.open || discordSetup.isOpen()) return
     e.preventDefault()
     e.stopPropagation()
     if (e.code === 'Escape') { cleanup(); return }
@@ -1350,7 +1352,7 @@ searchClearBtn.addEventListener('click', () => {
 // VB-Audio's virtual cables (VB-Cable, Hi-Fi Cable, CABLE-A/B). Windows names the playback side
 // "CABLE Input (VB-Audio Virtual Cable)" or "Speakers (VB-Audio Virtual Cable)".
 const CABLE_RE = /VB-Audio|\bCABLE\b/i
-let audioDevices = { outputs: [], inputs: [] }
+let audioDevices = { outputs: [], inputs: [], cables: [] }
 
 let switchingRoute = false
 let startingUp = true
@@ -1393,7 +1395,7 @@ async function populateAudioDevices() {
   const outputs = devices.filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default')
   const inputs = devices.filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default'
     && d.deviceId !== 'communications' && !CABLE_RE.test(d.label))
-  audioDevices = { outputs, inputs }
+  audioDevices = { outputs, inputs, cables: discordSetup.findPairs(devices) }
   if (selectedSinkId && !outputs.some(d => d.deviceId === selectedSinkId)) {
     setMicEnabled(false)
     setInfo('Output unavailable. Mic stopped. Select another Output or reconnect the device.')
@@ -1583,8 +1585,7 @@ function setupStatus() {
   } else {
     rows.push({ state: 'ok', text: 'Clips go to ' + (output?.label || (output ? 'the selected Output' : 'your default playback device')) })
   }
-  const cable = audioDevices.outputs.find(d =>
-    d.deviceId !== 'communications' && /VB-Audio.*Cable/i.test(d.label))
+  const cable = audioDevices.cables.length === 1 && audioDevices.cables[0].playback
   if (cable && cable.deviceId !== selectedSinkId) {
     rows.push({
       state: 'info', text: 'Optional voice chat output: ' + cable.label,
@@ -1635,6 +1636,7 @@ function setupStatus() {
 
 function refreshSetup() {
   updateMonitorVolumeState()
+  discordSetup.refresh()
   const destination = audioOutputSelect.selectedOptions[0]?.text || 'Output'
   const status = audioEngine.micActive() ? 'Mic live → ' + destination :
     micSettings.enabled ? 'Waiting for microphone access…' : ''
@@ -1698,6 +1700,7 @@ function syncSetupControls() {
 const deviceGroup = document.querySelector('.audio-device-group')
 const deviceToolbar = deviceGroup.parentElement
 async function openSetup() {
+  if (discordSetup.isOpen()) return
   document.getElementById('setupDevices').appendChild(deviceGroup)
   syncSetupControls()
   refreshSetup()
@@ -1718,7 +1721,7 @@ helpModal.addEventListener('click', (e) => {
   if (e.target === helpModal) closeSetup()
 })
 // Open via native Help menu
-window.api.onOpenHelpModal(openSetup)
+window.api.onOpenHelpModal(section => section === 'discord' ? discordSetup.open() : openSetup())
 
 testToneBtn.addEventListener('click', () => {
   audioEngine.playTestTone()
@@ -1772,6 +1775,7 @@ async function init() {
   syncSetupControls()
   setInfo((await window.api.getStartupNotice()) || 'Ready — click a tile to play, right-click for options')
   startingUp = false
+  document.getElementById('guideLaunch').disabled = false
   micRememberBox.disabled = false
   micBtn.disabled = micEnabledBox.disabled = switchingRoute
   if (!mainReady || !monitorReady) {

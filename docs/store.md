@@ -28,6 +28,7 @@ For interactive testing, quit the standalone app from the tray so it releases it
 | Test | Expected result |
 | --- | --- |
 | No cable, Mic off | Add a local WAV or MP3. Click its tile, stop it, change volume and try Test sound. Default playback works. |
+| Guided Discord setup | Open Set up Discord from the board, Audio setup or Help. With no cable, verify the guide offers local playback and a device refresh. With a cable, check both device names and cancel before Apply. Reopen, apply and verify that voice requires a separate click. Use Discord's mic test outside a call to verify the chime and voice. The chime should skip Monitor. Confirm the saved route on restart. |
 | Backups and migration | Try migrating a copy of a standalone board. Export JSON and ZIP, move a test source file, import the ZIP, verify playback and restore the previous board. Check the global and mic switches before use. |
 | Global shortcuts | Bind an unused combination and enable Global hotkeys. Try it with another app focused, in the tray and in the target game. Test a conflict and confirm a clear warning. Quit and confirm the key is released. |
 | Optional VB-CABLE | Set Output to CABLE Input (sometimes Speakers (VB-Audio Virtual Cable)), Monitor to headphones, Discord input to CABLE Output and Discord playback to headphones. In a private test call check clips, a physical mic, both together and Monitor volume. Monitor should carry clips only. |

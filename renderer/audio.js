@@ -183,9 +183,10 @@ const audioEngine = (() => {
     }
   }
 
-  // A short two-note chime on both outputs, for checking the setup
-  function playTestTone() {
-    for (const name of ['main', 'monitor']) {
+  // A short two-note chime for checking the setup
+  function playTestTone({ outputOnly = false } = {}) {
+    // A local Monitor copy could be mistaken for Discord's mic test playback.
+    for (const name of outputOnly ? ['main'] : ['main', 'monitor']) {
       const b = bus(name)
       if (!b) continue
       wake(b)

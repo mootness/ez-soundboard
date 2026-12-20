@@ -172,7 +172,7 @@ function writeConfig(config) {
 function serveBoard(request) {
   const url = new URL(request.url)
   if (url.host !== 'app' || request.method !== 'GET') return new Response(null, { status: 403 })
-  const assets = ['/index.html', '/styles.css', '/audio.js', '/app.js']
+  const assets = ['/index.html', '/styles.css', '/audio.js', '/discord-setup.js', '/app.js']
   if (!isStore) assets.push('/updates.js')
   if (assets.includes(url.pathname)) {
     return net.fetch(pathToFileURL(path.join(__dirname, 'renderer', url.pathname.slice(1))).href)
@@ -694,6 +694,10 @@ function createAppMenu() {
         {
           label: 'Audio Setup',
           click: () => mainWindow?.webContents.send('open-help-modal')
+        },
+        {
+          label: 'Set Up Discord…',
+          click: () => sendToWindow('open-help-modal', 'discord')
         },
         {
           label: 'Privacy Policy',

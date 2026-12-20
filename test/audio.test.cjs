@@ -18,9 +18,10 @@ function fakeStream(label = 'Headset microphone') {
 function fixture(getUserMedia = async () => fakeStream()) {
   const contexts = []
   const clips = []
+  const tones = []
   const mics = []
   const node = () => ({
-    connect() {}, disconnect() {}, gain: { setTargetAtTime() {} }
+    connect() {}, disconnect() {}, gain: { setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }
   })
   class AudioContext {
     constructor({ sinkId = '' }) {
@@ -30,6 +31,9 @@ function fixture(getUserMedia = async () => fakeStream()) {
       contexts.push(this)
     }
     createGain() { return node() }
+    createOscillator() {
+      return { ...node(), frequency: {}, start: () => tones.push(this.sinkId), stop() {} }
+    }
     createAnalyser() { return node() }
     createWaveShaper() { return node() }
     createDynamicsCompressor() {
@@ -54,10 +58,21 @@ function fixture(getUserMedia = async () => fakeStream()) {
     AudioContext, Audio, navigator: { mediaDevices: { getUserMedia } },
     console: { warn() {} }
   })
-  return { engine, contexts, clips, mics }
+  return { engine, contexts, clips, mics, tones }
 }
 
 const options = { deviceId: 'physical', noiseSuppression: true, volume: 1 }
+
+test('Discord chime skips Monitor while the regular setup chime checks both devices', async () => {
+  const { engine, tones } = fixture()
+  await engine.setOutput('main', 'cable')
+  await engine.setOutput('monitor', 'phones')
+  engine.playTestTone({ outputOnly: true })
+  assert.deepEqual(tones, ['cable', 'cable'])
+  tones.length = 0
+  engine.playTestTone()
+  assert.deepEqual(tones, ['cable', 'cable', 'phones', 'phones'])
+})
 
 test('local playback needs neither a virtual device nor microphone permission', async () => {
   const { engine, clips } = fixture(() => assert.fail('unexpected capture'))

@@ -95,6 +95,7 @@
     <span id="micStatus" role="status" aria-live="polite"></span>
     <span id="infoText">Ready</span>
     <span id="shortcutHint">Right-click a tile to assign a shortcut key</span>
+    <button id="guideLaunch" class="guide-link" title="Set up Discord with an existing VB-CABLE device" disabled>Set up Discord</button>
   </footer>
 
   <!-- Custom context menu -->
@@ -162,7 +163,10 @@
   <!-- Audio setup -->
   <div id="helpModal" class="modal-overlay hidden">
     <div class="modal modal-wide setup-modal">
-      <h3>&#127911; Audio setup</h3>
+      <div class="setup-heading">
+        <h3>&#127911; Audio setup</h3>
+        <button id="guideFromSetup" class="btn btn-secondary btn-sm">Set up Discord…</button>
+      </div>
       <div class="help-section" id="setupDevices">
         <p class="help-intro">For local playback, leave Output on Default and Monitor off. Choose a second device to hear a separate copy of the clips.</p>
       </div>
@@ -214,7 +218,85 @@
     </div>
   </div>
 
+  <dialog id="discordGuide" aria-labelledby="guideHeading">
+    <div class="guide-heading">
+      <div class="guide-kicker">Discord setup <span id="guideCount"></span></div>
+      <h2 id="guideHeading" tabindex="-1"></h2>
+      <div class="guide-steps" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+    <div class="guide-body">
+      <section id="guideDevices">
+        <div class="guide-row">
+          <strong id="guideDetection" role="status"></strong>
+          <button class="guide-link" id="guideRescan">Refresh devices</button>
+        </div>
+        <div id="guideMissing" class="guide-panel" hidden>
+          <p>Discord routing needs an existing VB-CABLE playback and recording pair. Local playback works without it.</p>
+          <p>In Windows Sound settings, check that both ends are enabled. If you just installed VB-CABLE, restart Windows as directed, then refresh this list.</p>
+          <button id="guideManual" class="btn btn-secondary btn-sm">Open regular audio setup</button>
+        </div>
+        <div id="guideChoices" hidden>
+          <label for="guideCable">Send clips to Discord through</label>
+          <select id="guideCable" class="audio-output-select"></select>
+          <label for="guideMonitor">Hear my clips on</label>
+          <select id="guideMonitor" class="audio-output-select"></select>
+          <p class="guide-hint">Choose your headphones, or leave monitoring off. Only clips play here.</p>
+          <p class="guide-panel">You can add your voice in the last step. This guide only changes EZ Soundboard. Windows and Discord settings stay under your control.</p>
+        </div>
+      </section>
+      <section id="guideDiscord" hidden>
+        <p>Open Discord → <strong>User Settings → Voice &amp; Video</strong>. Choose these devices in the Voice tab.</p>
+        <dl class="guide-panel">
+          <dt>Input Device</dt><dd id="guideInputName"></dd>
+          <dt>Output Device</dt><dd id="guideHeadphones"></dd>
+        </dl>
+        <p class="guide-hint">Discord listens to the recording end of the cable. Keep Discord playback on headphones to avoid sending the call back into itself.</p>
+        <p><strong>Apply routing</strong> stops clips, mutes Mic and saves the selected Output and Monitor in EZ Soundboard. Discord will hear only clips until you add your voice.</p>
+      </section>
+      <section id="guideTest" hidden>
+        <p id="guideSaved"></p>
+        <div class="guide-panel">
+          <div class="guide-row"><strong>Add my voice</strong><span id="guideVoiceState"></span></div>
+          <label for="guideMic">Physical microphone</label>
+          <select class="audio-output-select" id="guideMic"></select>
+          <div class="guide-row">
+            <button id="guideEnable" class="btn btn-secondary btn-sm">Turn on Mic</button>
+            <span id="guideMeterLabel" hidden>Mic level</span>
+            <div class="meter" aria-hidden="true"><div class="meter-fill" id="guideMicLevel"></div></div>
+          </div>
+          <p class="guide-hint" id="guideVoiceNote"></p>
+        </div>
+        <h3>Check what Discord receives</h3>
+        <p>Outside a call, use Discord’s <strong>Mic Test → Let’s Check</strong>. Play the chime, speak if Mic is on, then stop the test.</p>
+        <div class="guide-row">
+          <button id="guideChime" class="btn btn-secondary btn-sm">Play test chime</button>
+          <div class="meter" aria-hidden="true"><div class="meter-fill" id="guideMixLevel"></div></div>
+        </div>
+        <p class="guide-hint">The chime skips Monitor. Check for playback in Discord. This meter only shows the outgoing mix.</p>
+        <details id="guideHelp">
+          <summary>Can't hear the chime or your voice?</summary>
+          <p>Check Discord’s Input Device and check that its Output goes to your headphones. Try a private call. Hold your push-to-talk key if needed. If clips cut out, check Discord’s input sensitivity and noise suppression.</p>
+          <button id="guideChange" class="guide-link">Review devices</button>
+        </details>
+        <p class="guide-hint">To keep talking, minimize EZ Soundboard to the tray with Mic on. Before quitting, switch Discord’s input back to your physical microphone.</p>
+      </section>
+      <p id="guideError" role="alert" hidden></p>
+    </div>
+    <div class="guide-bottom">
+      <div id="guideLive" class="guide-row" hidden>
+        <strong id="guideLiveText"></strong>
+        <button class="btn btn-danger btn-sm" id="guideMute">Mute Mic</button>
+      </div>
+      <div class="guide-actions">
+        <button class="guide-link" id="guideCancel">Cancel</button>
+        <button class="btn btn-secondary" id="guideBack">Back</button>
+        <button class="btn btn-primary" id="guideNext">Continue</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="audio.js"></script>
+  <script src="discord-setup.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -2,8 +2,8 @@
 
 Play local clips from a tile grid or a keyboard shortcut. You can send a second copy to headphones and mix your microphone into the main output.
 
-> **Version 1.4.0 for Windows**
-> This GitHub release lets you try the new board, privacy controls and backups ahead of Microsoft Store submission. The [Store edition](docs/store.md) is still in development and uses a separate installation and profile.
+> **Microsoft Store development branch**
+> Try the guided Discord setup in the [Store preview](docs/store.md). The published GitHub v1.4.0 installer uses a separate profile and has the earlier manual setup.
 
 ![EZ Soundboard](assets/screenshot.jpg)
 
@@ -51,7 +51,14 @@ Open **?** or **Help → Audio Setup**. Leave Output on **Default** and Monitor 
 
 ### Optional voice chat example
 
-If VB-CABLE is already installed, click **Use VB-CABLE** or select **CABLE Input** (sometimes **Speakers (VB-Audio Virtual Cable)**) for Output and your headphones for Monitor. Select **CABLE Output** for input in Discord and your headphones for chat playback. Choose a physical microphone in the soundboard and turn on **Mix my microphone into Output** if you want to send your voice too. Check both levels in a private test call. EZ Soundboard does not install drivers.
+Select **Set up Discord** at the bottom of the board or under **Help**. With VB-CABLE already installed, the guide finds the two ends of the cable and suggests headphones. Choose a device for your own copy of the clips, or leave monitoring off.
+
+1. In Discord → User Settings → Voice & Video, set Input Device to the recording device shown in the guide, usually **CABLE Output**. Use your headphones as the Discord Output Device.
+2. In EZ Soundboard, **Apply routing** stops clips, mutes Mic and saves the cable playback device and Monitor. You can cancel before applying. Changes you made directly in Discord remain yours to adjust.
+3. If you want to speak through the cable, select a physical microphone and press **Turn on Mic**. Skip this if another mixer already sends your voice to the cable. Your microphone startup preference stays unchanged.
+4. Outside a call, start Discord's **Mic Test**. Play the test chime in EZ Soundboard. The chime skips local monitoring, so listen for Discord’s playback. Try speaking too. Stop the Discord test and finish the guide. **Finish** leaves an active mic running.
+
+The guide never installs drivers or changes Discord or Windows settings. If a cable isn't detected, check that both endpoints are enabled and use **Refresh devices**. You can always use local playback or configure an existing audio route under **Audio Setup**. Before quitting EZ Soundboard, return Discord’s input to your physical mic if you want to keep talking.
 
 **Mic starts off by default, including after upgrading from 1.3.x.** To let a live mic resume, select a specific Output and check **Audio Setup → Remember microphone state**. The same output must be available when you reopen the app. Mute before quitting to start muted. Turning off Remember prevents the next automatic start and leaves a live session running.
 
@@ -73,7 +80,7 @@ Not supported: Apple Lossless (ALAC) `.m4a` files, and videos whose audio is AC3
 Use Node.js 22.12+ (Node 24 recommended). Start with the [Store guide](docs/store.md) to build the MSIX or run the Store preview.
 
 ```powershell
-git clone https://github.com/mootness/ez-soundboard.git
+git clone --branch feature/microsoft-store https://github.com/mootness/ez-soundboard.git
 cd ez-soundboard
 npm ci
 npm test

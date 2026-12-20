@@ -16,11 +16,28 @@ async function checkCable(run) {
       separateMonitor: !!monitor
     }
     if (!playback || !monitor) return checks
+    const $ = name => document.getElementById('guide' + name)
+    await discordSetup.open()
+    $('Cable').value = playback.deviceId
+    $('Cable').dispatchEvent(new Event('change'))
+    checks.realPair = !$('Next').disabled && audioDevices.cables.some(p =>
+      p.playback.deviceId === playback.deviceId && p.recording.deviceId === recording.deviceId)
+    checks.safeMonitor = !Array.from($('Monitor').options).some(o => CABLE_RE.test(o.text))
+    $('Monitor').value = monitor.deviceId
+    $('Next').click()
+    checks.exactDiscordInput = $('InputName').textContent === recording.label
+    $('Cancel').click()
+    checks.cancelKeptLocal = !selectedSinkId && !monitorSinkId
     const useCable = setupStatus().rows.find(r => r.action?.label === 'Use VB-CABLE')
     checks.quickSelection = !!useCable
-    await useCable?.action.run()
-    audioMonitorSelect.value = monitor.deviceId
-    await switchOutput('monitor', audioMonitorSelect)
+    await discordSetup.open()
+    $('Cable').value = playback.deviceId
+    $('Cable').dispatchEvent(new Event('change'))
+    $('Monitor').value = monitor.deviceId
+    $('Next').click()
+    await $('Next').onclick()
+    checks.reachedTest = !$('Test').hidden
+    $('Next').click()
     const saved = (await window.api.readConfig()).settings
     checks.outputSelected = selectedSinkId === playback.deviceId && saved.audioOutputDeviceId === playback.deviceId
     checks.monitorSelected = monitorSinkId === monitor.deviceId && saved.monitorOutputDeviceId === monitor.deviceId

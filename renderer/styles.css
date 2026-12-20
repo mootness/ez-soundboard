@@ -526,6 +526,8 @@ html, body {
   white-space: nowrap;
 }
 #infoText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#shortcutHint { overflow: hidden; text-overflow: ellipsis; }
+.info-bar .guide-link { flex: none; font-size: 0.78rem; }
 #micStatus {
   flex: 0 0 auto;
   max-width: 50%;
@@ -815,6 +817,98 @@ input[type=range]::-webkit-slider-thumb {
 
 .setup-modal .audio-device-group { flex-direction: column; margin-top: 10px; gap: 8px; }
 .setup-modal .audio-device-row select { flex: 1; min-width: 0; max-width: none; }
+.setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.setup-heading h3 { margin: 0; }
+
+/* Discord setup keeps the navigation and mute controls outside the scrolling step. */
+.guide-link {
+  border: 0;
+  background: transparent;
+  color: #79d5ff;
+  font: inherit;
+  font-weight: 600;
+  padding: 3px 1px;
+  cursor: pointer;
+}
+.guide-link:hover, #discordGuide summary:hover { text-decoration: underline; }
+#discordGuide {
+  color-scheme: dark;
+  margin: auto;
+  width: min(490px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #445983;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px #05081f99;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#discordGuide[open] { display: flex; flex-direction: column; }
+#discordGuide::backdrop { background: rgba(5,9,26,.76); }
+#discordGuide [hidden] { display: none; }
+.guide-heading, .guide-bottom { flex: none; padding: 18px 22px; }
+.guide-kicker, .guide-row, .guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.guide-kicker { color: #83d9ff; font-size: .76rem; font-weight: 700; letter-spacing: .03em; }
+#guideHeading { font-size: 1.32rem; margin: 4px 0 12px; outline: none; }
+.guide-steps { display: flex; gap: 5px; }
+.guide-steps span { height: 4px; flex: 1; border-radius: 4px; background: #425479; }
+.guide-steps .done { background: var(--accent); }
+.guide-body { padding: 0 22px 18px; overflow-y: auto; }
+.guide-body::-webkit-scrollbar { width: 8px; }
+.guide-body::-webkit-scrollbar-thumb { background: #51658a; border-radius: 8px; }
+.guide-body p + p, .guide-body p + button, .guide-body p + .guide-row,
+.guide-body .guide-row + p, .guide-body details { margin-top: 10px; }
+.guide-body h3 { font-size: .93rem; margin-bottom: 4px; }
+.guide-body label, .guide-body dt {
+  display: block;
+  color: #becdea;
+  font-size: .8rem;
+  font-weight: 600;
+  margin: 12px 0 4px;
+}
+.guide-body dt:first-child { margin-top: 0; }
+.guide-body dd { font-weight: 600; user-select: text; color: white; }
+.guide-body select { width: 100%; max-width: none; padding: 8px; }
+.guide-body .meter { flex: 1; }
+.guide-body summary { color: #83d9ff; font-weight: 600; cursor: pointer; margin-bottom: 6px; }
+.guide-panel { padding: 13px 15px; background: #14213a; border-radius: 9px; margin: 14px 0 0; }
+#guideTest .guide-panel { margin: 12px 0 16px; }
+#guideTest .guide-row { margin-top: 12px; }
+#guideTest .guide-row:first-child { margin-top: 0; }
+.guide-hint { color: #bfcee7; font-size: .81rem; margin-top: 7px; }
+#guideDetection { color: #71e0cb; }
+#guideError, #guideDevices:has(#guideChoices[hidden]) #guideDetection { color: #ffd189; }
+#guideError { margin-top: 12px; }
+.guide-bottom { border-top: 1px solid #384e76; padding-block: 12px; }
+.guide-actions { justify-content: flex-end; }
+#guideCancel { margin-right: auto; }
+#guideLive { margin-bottom: 10px; color: #ffb9be; font-size: .82rem; }
+#guideMeterLabel { color: #bfcee7; font-size: .8rem; }
+.guide-bottom:has(#guideCancel[hidden]) { display: flex; align-items: center; gap: 10px; }
+.guide-bottom:has(#guideCancel[hidden]) #guideLive { flex: 1; margin: 0; }
+.guide-bottom:has(#guideCancel[hidden]) .guide-actions { margin-left: auto; }
+#guideMute { background: #952442; }
+#discordGuide button { min-height: 32px; }
+#discordGuide button:disabled { cursor: default; opacity: .58; transform: none; filter: none; }
+#discordGuide :is(button, summary, select):focus-visible, .guide-link:focus-visible {
+  outline: 2px solid #9ee4ff;
+  outline-offset: 2px;
+}
+@media (max-height: 455px) {
+  #discordGuide { max-height: calc(100vh - 8px); }
+  .guide-heading, .guide-bottom { padding: 6px 16px; }
+  #guideHeading { font-size: 1rem; margin: 0 0 4px; }
+  .guide-body { padding: 4px 16px 12px; }
+  #guideLive { margin-bottom: 4px; }
+}
 
 /* Audio setup: live status rows */
 .setup-checks {

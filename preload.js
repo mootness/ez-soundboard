@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   writeConfig: (config) => ipcRenderer.invoke('config:write', config),
   getStartupNotice: () => ipcRenderer.invoke('config:startupNotice'),
   showInFolder: (filePath) => ipcRenderer.invoke('shell:showInFolder', filePath),
-  onOpenHelpModal: (cb) => ipcRenderer.on('open-help-modal', () => cb()),
+  onOpenHelpModal: (cb) => ipcRenderer.on('open-help-modal', (_, section) => cb(section)),
   onShowInfo: (cb) => ipcRenderer.on('show-info', (_, message) => cb(message)),
   onResume: (cb) => ipcRenderer.on('system:resume', () => cb()),
   onMuteMic: (cb) => ipcRenderer.on('mic:mute', () => cb()),

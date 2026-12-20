@@ -8,6 +8,8 @@ EZ Soundboard plays files you choose. It reads their contents locally for playba
 
 The app lists Windows audio devices so you can choose Output, Monitor and a microphone. Mic starts off on a new board. When enabled, the app processes your voice in memory and sends it to Output with the clips. Monitor receives clips only. The app does not save a microphone recording.
 
+Set up Discord matches existing VB-CABLE devices locally. You choose the input yourself in Discord. Apply routing changes only EZ Soundboard and leaves Mic off. Turn on Mic is optional. The guide sends a test chime to the selected Output only when you request it. It cannot see your Discord account, call or mic test results.
+
 **Automatic microphone startup is off by default.** You can opt in under Audio Setup → Remember microphone state. Turning it on does not start capture. A live mic can resume when you reopen the app with the same available, specifically selected Output. Default and default communications outputs cannot resume it. Mute before quitting to start muted. Turning off Remember prevents future automatic starts. If Mic is already live, mute it separately to stop this session.
 
 **Mic can stay live in the tray.** The board shows Mic live and the Output destination. A red dot on the app’s tray icon indicates live mixing. Stop Clips only stops clips. Click Mic or use the tray menu to mute or quit. You can also control desktop microphone access in Windows privacy settings.

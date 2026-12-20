@@ -67,7 +67,7 @@ app.on('browser-window-created', (_, window) => {
     assert.equal(prefs.contextIsolation, true)
     assert.equal(window.isVisible(), false)
     const help = Menu.getApplicationMenu().items.find(item => item.label === 'Help')
-    const expected = ['Copy Diagnostic Info', 'Audio Setup', 'Privacy Policy']
+    const expected = ['Copy Diagnostic Info', 'Audio Setup', 'Set Up Discord…', 'Privacy Policy']
     if (github) {
       expected.unshift('Check for Updates…')
       expected.push('Support on Ko-fi')
@@ -124,6 +124,7 @@ app.on('browser-window-created', (_, window) => {
       app.quit()
       return
     }
+    if (!formats) await require('./check-discord.cjs').checkDiscord(run)
     const wav = path.join(temp, 'Clip #1 + 50% café.wav')
     fs.writeFileSync(wav, tone())
     const file = JSON.stringify(wav)

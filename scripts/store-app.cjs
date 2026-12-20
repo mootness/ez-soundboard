@@ -7,7 +7,7 @@ const pkg = require('../package.json')
 const files = [
   'main.js', 'preload.js', 'board-backup.js', 'board-menu.js',
   'renderer/index.html', 'renderer/styles.css',
-  'renderer/audio.js', 'renderer/app.js', 'assets/icon.png', 'LICENSE'
+  'renderer/audio.js', 'renderer/discord-setup.js', 'renderer/app.js', 'assets/icon.png', 'LICENSE'
 ]
 
 // Include only the four ZIP runtime modules, together with their licenses.
