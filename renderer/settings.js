@@ -5,7 +5,6 @@ const settingsUI = (() => {
   const picker = $('settingsSelect')
   const buttons = [...$('settingsNav').querySelectorAll('button')]
   const mixer = document.querySelector('.mixer')
-  const micPicker = $('micDeviceRow')
   const display = $('displayOptions')
   const status = $('settingsStatus')
 
@@ -116,7 +115,6 @@ const settingsUI = (() => {
   }
 
   function open(section) {
-    $('setupMicDevice').appendChild(micPicker)
     $('setupMixer').appendChild(mixer)
     $('settingsDisplay').appendChild(display)
     $('rememberPage').checked = config.settings.rememberPage === true
@@ -128,7 +126,6 @@ const settingsUI = (() => {
   }
 
   function close() {
-    $('deviceBar').appendChild(micPicker)
     document.querySelector('.toolbar').before(mixer)
     $('displayPanel').appendChild(display)
     $('settingsKeyList').replaceChildren()

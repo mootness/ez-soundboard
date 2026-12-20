@@ -132,23 +132,6 @@ const audioEngine = (() => {
     return true
   }
 
-  // Both buses already have validated destinations. Exchange their roles
-  // together, without briefly routing both streams through the same device.
-  function swapOutputs() {
-    const ready = name => isFixedOutput(sinks[name]) && buses[name]?.ctx.sinkId === sinks[name] &&
-      buses[name].ctx.state !== 'closed'
-    if (sinks.main === sinks.monitor || !ready('main') || !ready('monitor')) return false
-    stopMic()
-    const previous = buses.main
-    buses.main = buses.monitor
-    buses.monitor = previous
-    sinks.main = buses.main.ctx.sinkId
-    sinks.monitor = buses.monitor.ctx.sinkId
-    setOutputVolume('main', volumes.main)
-    syncMonitor()
-    return true
-  }
-
   function setMaster(gain) {
     master = gain
     for (const b of Object.values(buses)) {
@@ -409,7 +392,7 @@ const audioEngine = (() => {
   }
 
   return {
-    play, playTestTone, setMaster, setOutput, swapOutputs, setOutputVolume,
+    play, playTestTone, setMaster, setOutput, setOutputVolume,
     startMic, stopMic, setMicVolume, micActive: () => !!mic.stream,
     levels, measure, levelDb, dbToGain, buildLimiter, loudnessOf, MAX_MEASURE_SECONDS
   }

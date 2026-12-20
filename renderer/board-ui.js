@@ -5,7 +5,6 @@ const boardUI = (() => {
   // Local vector artwork, rendered at the Windows display scale.
   const paths = {
     down: 'M6 9l6 6 6-6',
-    swap: 'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',
     info: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 11v6M12 7.5v.5',
     settings: 'M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
     mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
@@ -49,7 +48,7 @@ const boardUI = (() => {
     hideContextMenu()
     if (panel.id === 'playingPanel') renderPlayingList()
     const rect = button.getBoundingClientRect()
-    const above = panel.id === 'playingPanel'
+    const above = panel.id === 'playingPanel' || rect.top > innerHeight - rect.bottom
     const right = panel.id === 'displayPanel' || panel.id === 'addPanel'
     const y = above ? innerHeight - rect.top + 5 : rect.bottom + 5
     panel.style.top = above ? 'auto' : y + 'px'
@@ -64,14 +63,6 @@ const boardUI = (() => {
     const name = getPage()?.name || 'Pages'
     $('pageName').textContent = name
     $('pageBtn').title = name + ' — switch or manage pages'
-  }
-
-  // Keep the part that distinguishes headset channels ahead of the ellipsis.
-  // The native list and tooltip always retain the full Windows device name.
-  function deviceName(label) {
-    const short = discordSetup.shortName(label).replace(/\s+\([\da-f]{4}:[\da-f]{4}\)$/i, '')
-    const model = short.match(/^(?:Headphones|Speakers|Headset|Microphone(?: Array)?) \((.+)\)$/i)
-    return (model?.[1] || short).replace(/^(.+) (Game|Chat)$/i, '$2 · $1')
   }
 
   function showDisplayOptions() {
@@ -178,5 +169,5 @@ const boardUI = (() => {
     document.addEventListener('dragend', finishDrop)
   }
 
-  return { init, icon, closePanels, setPageName, deviceName, showDisplayOptions, updatePlaying, updateRange }
+  return { init, icon, closePanels, setPageName, showDisplayOptions, updatePlaying, updateRange }
 })()

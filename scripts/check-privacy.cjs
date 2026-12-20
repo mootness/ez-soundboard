@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 // Only called with Chromium's synthetic audio devices and a disposable profile.
-async function checkPrivacy({ page, run, profile, window, wav }) {
+async function checkPrivacy({ page, run, profile, window }) {
   const file = path.join(profile, 'soundboard.json')
   const read = () => JSON.parse(fs.readFileSync(file, 'utf8'))
   async function reload() {
@@ -107,32 +107,31 @@ async function checkPrivacy({ page, run, profile, window, wav }) {
   await run(`micRememberBox.click(); audioOutputSelect.value = ${JSON.stringify(output)}; switchOutput('main', audioOutputSelect)`)
   console.log('PASS  Withdrawal cancels a pending restart. Default Output never resumes capture')
 
-  // Swap with a simulated live mic and a clip, then reopen the saved route.
-  const monitor = await run(`audioDevices.outputs.find(d =>
+  // Monitor changes leave voice alone. A different Output must mute even with opt-in.
+  const other = await run(`audioDevices.outputs.find(d =>
     /fake/i.test(d.label) && isFixedOutput(d.deviceId) && d.deviceId !== selectedSinkId)?.deviceId`)
-  assert.ok(monitor, 'A second synthetic output is required')
-  await run(`audioMonitorSelect.value = ${JSON.stringify(monitor)}; switchOutput('monitor', audioMonitorSelect)`)
+  assert.ok(other, 'A second synthetic output is required')
   await run('micRememberBox.click(); setMicEnabled(true)')
   assert.deepEqual(await state(), [true, true, true])
-  assert.equal(await run(`(async () => {
-    playOrStopTile({ id: 'test-swap', label: 'Test', file: ${JSON.stringify(wav)}, level: { error: true } })
-    if (!activeAudio.size || swapOutputsBtn.disabled) return false
-    swapOutputsBtn.click()
+  const choose = (name, value) => run(`(async () => {
+    const field = ${name === 'main' ? 'audioOutputSelect' : 'audioMonitorSelect'}
+    field.value = ${JSON.stringify(value)}
+    field.dispatchEvent(new Event('change'))
     while (switchingRoute) await new Promise(r => setTimeout(r, 10))
-    return !activeAudio.size && !audioEngine.micActive() && !micSettings.enabled
-  })()`), true, 'Swapping stops clips and live voice')
+    return field.value
+  })()`)
+  assert.equal(await choose('monitor', output), output)
+  assert.deepEqual(await state(), [true, true, true])
+  assert.equal(await choose('main', other), other)
+  assert.deepEqual(await state(), [false, false, true])
   await reload()
   assert.deepEqual(await state(), [false, false, true])
-  assert.deepEqual(await run('[audioOutputSelect.value, audioMonitorSelect.value]'), [monitor, output])
-  await run(`(async () => {
-    micRememberBox.click()
-    swapOutputsBtn.click()
-    while (switchingRoute) await new Promise(r => setTimeout(r, 10))
-    audioMonitorSelect.value = ''
-    await switchOutput('monitor', audioMonitorSelect)
-  })()`)
+  assert.deepEqual(await run('[audioOutputSelect.value, audioMonitorSelect.value]'), [other, output])
+  await run('micRememberBox.click()')
+  await choose('monitor', '')
+  await choose('main', output)
   assert.deepEqual(await run('[selectedSinkId, monitorSinkId]'), [output, ''])
-  console.log('PASS  Device bar swap stops clips and voice, saves both devices and stays muted on restart')
+  console.log('PASS  Monitor preserves voice, Output mutes and the two device choices survive restart')
 }
 
 module.exports = { checkPrivacy }

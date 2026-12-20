@@ -18,33 +18,20 @@
       <div class="audio-device-group">
         <div class="audio-device-row">
           <label for="audioOutputSelect" class="audio-device-label"><span data-icon="volume"></span>Output</label>
-          <span id="outputStatus" class="device-name" aria-hidden="true">Default</span>
-          <span data-icon="down"></span>
           <select id="audioOutputSelect" class="audio-output-select" aria-describedby="outputHint" disabled>
+            <button><selectedcontent></selectedcontent></button>
             <option value="">Default</option>
           </select>
           <span id="outputHint" hidden>Plays clips and your voice when Mic is on. Changing Output turns Mic off.</span>
         </div>
-        <button id="swapOutputs" aria-label="Swap Output and Monitor" disabled>
-          <span data-icon="swap"></span>
-        </button>
         <div class="audio-device-row">
           <label for="audioMonitorSelect" class="audio-device-label"><span data-icon="phones"></span>Monitor</label>
-          <span id="monitorStatus" class="device-name" aria-hidden="true">Off</span>
-          <span data-icon="down"></span>
           <select id="audioMonitorSelect" class="audio-output-select" aria-describedby="monitorHint" disabled>
+            <button><selectedcontent></selectedcontent></button>
             <option value="">Off</option>
           </select>
           <span id="monitorHint" hidden>Plays a second copy of clips only.</span>
         </div>
-      </div>
-      <div class="audio-device-row" id="micDeviceRow">
-        <label for="micDevice" class="audio-device-label"><span data-icon="mic"></span>Mic input</label>
-        <span id="inputStatus" class="device-name" aria-hidden="true">Default</span>
-        <span data-icon="down"></span>
-        <select id="micDevice" class="audio-output-select" disabled>
-          <option value="">Default microphone</option>
-        </select>
       </div>
     </div>
     <div class="header-right">
@@ -321,7 +308,13 @@
           <label class="setup-toggle"><input type="checkbox" id="micEnabled" disabled /> Mix my microphone into Output</label>
           <label class="setup-toggle"><input type="checkbox" id="micRemember" aria-describedby="micRememberNote" disabled /> Remember microphone state</label>
           <p id="micRememberNote" class="setup-note">Off by default. If you leave Mic on, it can start automatically next time only with the same selected Output device.</p>
-          <div id="setupMicDevice"></div>
+          <div class="audio-device-row" id="setupMicDevice">
+            <label for="micDevice" class="audio-device-label"><span data-icon="mic"></span>Mic input</label>
+            <select id="micDevice" class="audio-output-select" disabled>
+              <button><selectedcontent></selectedcontent></button>
+              <option value="">Default microphone</option>
+            </select>
+          </div>
           <div class="setup-row">
             <label for="micVolume" class="setup-label">Mic volume</label>
             <input type="range" id="micVolume" class="setup-control" min="0" max="200" value="100" />
